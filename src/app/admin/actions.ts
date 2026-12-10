@@ -1,0 +1,306 @@
+"use server";
+
+import bcrypt from "bcryptjs";
+import { and, desc, eq, inArray, isNull, lt, ne, or } from "drizzle-orm";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { createSession, destroySession, getUser, requirePermission, requireUser } from "@/lib/auth";
+import { getDb } from "@/lib/db";
+import { articles, homepage, notes, notifications, revisions, users } from "@/lib/schema";
+import { can, canEditArticle, ROLES } from "@/lib/permissions";
+import { fromLocalInput, slugify } from "@/lib/format";
+import { publishChecklist } from "@/lib/content";
+
+const LOCK_MS = 5 * 60 * 1000;
+const str = (f: FormData, k: string, max = 20000) => String(f.get(k) ?? "").slice(0, max);
+
+// Hash sungguhan untuk menyamakan waktu respons saat email tidak ditemukan.
+const DUMMY_HASH = bcrypt.hashSync("tidak-dipakai", 10);
+
+export async function login(_prev: { error: string } | null, form: FormData): Promise<{ error: string }> {
+  const email = str(form, "email", 200).trim().toLowerCase();
+  const password = str(form, "password", 200);
+  const db = await getDb();
+  const [u] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+  const ok = await bcrypt.compare(password, u?.passwordHash ?? DUMMY_HASH);
+  if (!u || !u.active || !ok) return { error: "Email atau kata sandi salah, atau akun dinonaktifkan." };
+  await createSession(u.id);
+  redirect("/admin");
+}
+
+export async function logout() {
+  await destroySession();
+  redirect("/admin/masuk");
+}
+
+async function notify(userIds: number[], text: string, href: string) {
+  if (!userIds.length) return;
+  const db = await getDb();
+  await db.insert(notifications).values(userIds.map((userId) => ({ userId, text, href })));
+}
+
+async function uniqueSlug(base: string, exceptId: number): Promise<string> {
+  const db = await getDb();
+  let slug = base;
+  for (let n = 2; n < 50; n++) {
+    const [hit] = await db
+      .select({ id: articles.id })
+      .from(articles)
+      .where(and(eq(articles.slug, slug), ne(articles.id, exceptId)))
+      .limit(1);
+    if (!hit) return slug;
+    slug = `${base}-${n}`;
+  }
+  return `${base}-${Date.now()}`;
+}
+
+export async function createArticle() {
+  const user = await requirePermission("write");
+  const db = await getDb();
+  const [a] = await db
+    .insert(articles)
+    .values({ slug: `baru-${Date.now().toString(36)}`, authorId: user.id, status: "draf" })
+    .returning({ id: articles.id });
+  redirect(`/admin/berita/${a.id}`);
+}
+
+function back(id: number, kind: "ok" | "err", code: string): never {
+  redirect(`/admin/berita/${id}?${kind}=${encodeURIComponent(code)}`);
+}
+
+export async function saveArticle(id: number, form: FormData) {
+  const user = await requireUser();
+  const db = await getDb();
+  const [a] = await db.select().from(articles).where(eq(articles.id, id)).limit(1);
+  if (!a) redirect("/admin");
+  if (!canEditArticle(user.role, user.id, a.authorId)) back(id, "err", "akses");
+
+  const locked = a.lockedBy && a.lockedBy !== user.id && a.lockedAt && Date.now() - a.lockedAt.getTime() < LOCK_MS;
+  if (locked) back(id, "err", "terkunci");
+
+  const intent = str(form, "intent", 20);
+  const live = a.status === "terbit" || a.status === "terjadwal";
+  if (live && !can(user.role, "publish")) back(id, "err", "sudah-terbit");
+
+  const title = str(form, "title", 200).trim();
+  const summary = str(form, "summary", 400).trim();
+  const body = str(form, "body");
+  const categoryId = Number(str(form, "categoryId", 10)) || null;
+  const imageUrl = str(form, "imageUrl", 500).trim();
+  if (imageUrl && !/^https?:\/\//i.test(imageUrl)) back(id, "err", "url-foto");
+  const kind = str(form, "kind", 10) === "opini" ? "opini" : "berita";
+
+  const next = {
+    title, summary, body, categoryId, imageUrl, kind,
+    imageAlt: str(form, "imageAlt", 300).trim(),
+    imageCaption: str(form, "imageCaption", 400).trim(),
+    imageCredit: str(form, "imageCredit", 120).trim(),
+    metaDescription: str(form, "metaDescription", 200).trim(),
+    correctionNote: str(form, "correctionNote", 600).trim(),
+  };
+
+  let slug = a.slug;
+  const slugInput = str(form, "slug", 100).trim();
+  if (slugInput) slug = slugify(slugInput);
+  else if (a.slug.startsWith("baru-") && title) slug = slugify(title);
+  slug = await uniqueSlug(slug, id);
+
+  const patch: Partial<typeof articles.$inferInsert> = { ...next, slug, updatedAt: new Date() };
+  const checklist = publishChecklist(next);
+  const ready = checklist.every((c) => c.ok);
+  let code = "disimpan";
+
+  if (intent === "review") {
+    if (!title) back(id, "err", "judul");
+    patch.status = "review";
+    code = "review";
+  } else if (intent === "terbit") {
+    if (!can(user.role, "publish")) back(id, "err", "akses");
+    if (!ready) back(id, "err", "belum-lengkap");
+    patch.status = "terbit";
+    patch.scheduledAt = null;
+    patch.publishedAt = a.publishedAt ?? new Date();
+    code = "terbit";
+  } else if (intent === "jadwal") {
+    if (!can(user.role, "schedule")) back(id, "err", "akses");
+    if (!ready) back(id, "err", "belum-lengkap");
+    const when = fromLocalInput(str(form, "scheduledAt", 20));
+    if (!when || when.getTime() <= Date.now()) back(id, "err", "waktu");
+    patch.status = "terjadwal";
+    patch.scheduledAt = when;
+    code = "jadwal";
+  } else if (intent === "draf") {
+    if (!can(user.role, "publish")) back(id, "err", "akses");
+    patch.status = "draf";
+    patch.scheduledAt = null;
+    code = "draf";
+  }
+
+  await db.update(articles).set(patch).where(eq(articles.id, id));
+
+  const [latest] = await db.select().from(revisions).where(eq(revisions.articleId, id)).orderBy(desc(revisions.id)).limit(1);
+  if (!latest || latest.title !== title || latest.summary !== summary || latest.body !== body) {
+    await db.insert(revisions).values({ articleId: id, userId: user.id, title, summary, body });
+  }
+
+  const label = title || "Berita tanpa judul";
+  if (code === "review") {
+    const reviewers = await db.select({ id: users.id }).from(users).where(and(inArray(users.role, ["editor", "redaktur"]), eq(users.active, true)));
+    await notify(reviewers.map((r) => r.id).filter((x) => x !== user.id), `${user.name} mengajukan review: ${label}`, `/admin/berita/${id}`);
+  }
+  if ((code === "terbit" || code === "draf") && a.authorId && a.authorId !== user.id) {
+    await notify([a.authorId], code === "terbit" ? `Berita Anda terbit: ${label}` : `Berita Anda dikembalikan ke draf: ${label}`, `/admin/berita/${id}`);
+  }
+
+  revalidatePath("/", "layout");
+  back(id, "ok", code);
+}
+
+export async function restoreRevision(articleId: number, revisionId: number) {
+  const user = await requireUser();
+  const db = await getDb();
+  const [a] = await db.select().from(articles).where(eq(articles.id, articleId)).limit(1);
+  if (!a || !canEditArticle(user.role, user.id, a.authorId)) back(articleId, "err", "akses");
+  const locked = a.lockedBy && a.lockedBy !== user.id && a.lockedAt && Date.now() - a.lockedAt.getTime() < LOCK_MS;
+  if (locked) back(articleId, "err", "terkunci");
+  if ((a.status === "terbit" || a.status === "terjadwal") && !can(user.role, "publish")) back(articleId, "err", "sudah-terbit");
+  const [r] = await db.select().from(revisions).where(and(eq(revisions.id, revisionId), eq(revisions.articleId, articleId))).limit(1);
+  if (!r) back(articleId, "err", "revisi");
+  await db.update(articles).set({ title: r.title, summary: r.summary, body: r.body, updatedAt: new Date() }).where(eq(articles.id, articleId));
+  await db.insert(revisions).values({ articleId, userId: user.id, title: r.title, summary: r.summary, body: r.body });
+  revalidatePath("/", "layout");
+  back(articleId, "ok", "pulih");
+}
+
+export async function addNote(articleId: number, form: FormData) {
+  const user = await requireUser();
+  const text = str(form, "note", 1000).trim();
+  if (!text) back(articleId, "err", "catatan-kosong");
+  const db = await getDb();
+  const [a] = await db.select({ id: articles.id }).from(articles).where(eq(articles.id, articleId)).limit(1);
+  if (!a) redirect("/admin");
+  await db.insert(notes).values({ articleId, userId: user.id, body: text });
+  back(articleId, "ok", "catatan");
+}
+
+export async function deleteArticle(id: number, form: FormData) {
+  await requirePermission("delete");
+  if (form.get("confirm") !== "on") back(id, "err", "akses");
+  const db = await getDb();
+  await db.update(homepage).set({ featuredId: null }).where(eq(homepage.featuredId, id));
+  const [cfg] = await db.select().from(homepage).where(eq(homepage.id, 1)).limit(1);
+  if (cfg?.picks.includes(id)) {
+    await db.update(homepage).set({ picks: cfg.picks.filter((p) => p !== id) }).where(eq(homepage.id, 1));
+  }
+  await db.delete(articles).where(eq(articles.id, id));
+  revalidatePath("/", "layout");
+  redirect("/admin?ok=dihapus");
+}
+
+/** Dipanggil dari editor saat dibuka dan setiap menit. Mengembalikan true bila kunci dipegang pengguna ini. */
+export async function touchLock(id: number): Promise<boolean> {
+  const user = await getUser();
+  if (!user) return false;
+  const db = await getDb();
+  const [target] = await db.select({ authorId: articles.authorId }).from(articles).where(eq(articles.id, id)).limit(1);
+  if (!target || !canEditArticle(user.role, user.id, target.authorId)) return false;
+  const expired = new Date(Date.now() - LOCK_MS);
+  const rows = await db
+    .update(articles)
+    .set({ lockedBy: user.id, lockedAt: new Date() })
+    .where(and(eq(articles.id, id), or(isNull(articles.lockedBy), eq(articles.lockedBy, user.id), lt(articles.lockedAt, expired))))
+    .returning({ id: articles.id });
+  return rows.length > 0;
+}
+
+export async function takeOver(id: number) {
+  const user = await requirePermission("takeover");
+  const db = await getDb();
+  const [a] = await db.select().from(articles).where(eq(articles.id, id)).limit(1);
+  if (!a) redirect("/admin");
+  const prev = a.lockedBy;
+  await db.update(articles).set({ lockedBy: user.id, lockedAt: new Date() }).where(eq(articles.id, id));
+  if (prev && prev !== user.id) {
+    await notify([prev], `${user.name} mengambil alih berita: ${a.title || "tanpa judul"}`, `/admin/berita/${id}`);
+  }
+  back(id, "ok", "diambil");
+}
+
+export async function scheduleArticle(form: FormData) {
+  await requirePermission("schedule");
+  const id = Number(str(form, "articleId", 10));
+  const when = fromLocalInput(str(form, "scheduledAt", 20));
+  const day = str(form, "hari", 10);
+  const month = str(form, "bulan", 7);
+  const target = `/admin/jadwal?bulan=${encodeURIComponent(month)}&hari=${encodeURIComponent(day)}`;
+  if (!Number.isInteger(id) || !when || when.getTime() <= Date.now()) redirect(`${target}&err=waktu`);
+  const db = await getDb();
+  const [a] = await db.select().from(articles).where(eq(articles.id, id)).limit(1);
+  if (!a || !["draf", "review"].includes(a.status)) redirect(`${target}&err=status`);
+  const ready = publishChecklist(a).every((c) => c.ok);
+  if (!ready) redirect(`${target}&err=belum-lengkap`);
+  await db.update(articles).set({ status: "terjadwal", scheduledAt: when, updatedAt: new Date() }).where(eq(articles.id, id));
+  revalidatePath("/", "layout");
+  redirect(`${target}&ok=jadwal`);
+}
+
+export async function cancelSchedule(form: FormData) {
+  await requirePermission("schedule");
+  const id = Number(str(form, "articleId", 10));
+  const db = await getDb();
+  await db.update(articles).set({ status: "draf", scheduledAt: null, updatedAt: new Date() }).where(and(eq(articles.id, id), eq(articles.status, "terjadwal")));
+  revalidatePath("/", "layout");
+  redirect(`/admin/jadwal?bulan=${encodeURIComponent(str(form, "bulan", 7))}&hari=${encodeURIComponent(str(form, "hari", 10))}&ok=batal`);
+}
+
+export async function saveHomepage(form: FormData) {
+  await requirePermission("homepage");
+  const db = await getDb();
+  const featured = Number(str(form, "featuredId", 10)) || null;
+  const picks = form.getAll("pick").map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0);
+  if (picks.length !== 4 || new Set(picks).size !== 4) redirect("/admin/beranda?err=pilihan");
+  const published = await db.select({ id: articles.id }).from(articles).where(and(eq(articles.status, "terbit"), inArray(articles.id, [...picks, ...(featured ? [featured] : [])])));
+  const okIds = new Set(published.map((p) => p.id));
+  if (picks.some((p) => !okIds.has(p)) || (featured && !okIds.has(featured))) redirect("/admin/beranda?err=belum-terbit");
+  const tickerText = str(form, "tickerText", 120).trim();
+  await db
+    .insert(homepage)
+    .values({ id: 1, featuredId: featured, tickerOn: form.get("tickerOn") === "on", tickerText, picks })
+    .onConflictDoUpdate({ target: homepage.id, set: { featuredId: featured, tickerOn: form.get("tickerOn") === "on", tickerText, picks } });
+  revalidatePath("/", "layout");
+  redirect("/admin/beranda?ok=disimpan");
+}
+
+export async function createUser(form: FormData) {
+  await requirePermission("users");
+  const name = str(form, "name", 100).trim();
+  const email = str(form, "email", 200).trim().toLowerCase();
+  const role = str(form, "role", 20);
+  const password = str(form, "password", 200);
+  if (!name || !/^\S+@\S+\.\S+$/.test(email) || !ROLES.some((r) => r.id === role) || password.length < 10) {
+    redirect("/admin/pengguna?err=data");
+  }
+  const db = await getDb();
+  const [dup] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
+  if (dup) redirect("/admin/pengguna?err=email");
+  await db.insert(users).values({ name, email, role, passwordHash: await bcrypt.hash(password, 10) });
+  redirect("/admin/pengguna?ok=dibuat");
+}
+
+export async function updateUser(form: FormData) {
+  const me = await requirePermission("users");
+  const id = Number(str(form, "userId", 10));
+  const role = str(form, "role", 20);
+  if (id === me.id) redirect("/admin/pengguna?err=diri");
+  if (!ROLES.some((r) => r.id === role)) redirect("/admin/pengguna?err=data");
+  const db = await getDb();
+  await db.update(users).set({ role, active: form.get("active") === "on" }).where(eq(users.id, id));
+  redirect("/admin/pengguna?ok=diubah");
+}
+
+export async function markAllRead() {
+  const user = await requireUser();
+  const db = await getDb();
+  await db.update(notifications).set({ readAt: new Date() }).where(and(eq(notifications.userId, user.id), isNull(notifications.readAt)));
+  redirect("/admin/notifikasi");
+}

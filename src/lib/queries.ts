@@ -1,0 +1,168 @@
+import { and, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
+import { getDb } from "./db";
+import { articles, categories, homepage, users } from "./schema";
+
+export type Card = {
+  id: number;
+  slug: string;
+  title: string;
+  summary: string;
+  kind: string;
+  imageUrl: string;
+  imageAlt: string;
+  publishedAt: Date | null;
+  categorySlug: string | null;
+  categoryName: string | null;
+  authorName: string | null;
+};
+
+const cardFields = {
+  id: articles.id,
+  slug: articles.slug,
+  title: articles.title,
+  summary: articles.summary,
+  kind: articles.kind,
+  imageUrl: articles.imageUrl,
+  imageAlt: articles.imageAlt,
+  publishedAt: articles.publishedAt,
+  categorySlug: categories.slug,
+  categoryName: categories.name,
+  authorName: users.name,
+};
+
+const live = eq(articles.status, "terbit");
+
+/** Berita terjadwal yang waktunya tiba diterbitkan saat ada yang membuka situs, dan oleh cron. */
+export async function publishDue(): Promise<number> {
+  const db = await getDb();
+  const rows = await db
+    .update(articles)
+    .set({ status: "terbit", publishedAt: sql`${articles.scheduledAt}`, updatedAt: new Date() })
+    .where(and(eq(articles.status, "terjadwal"), sql`${articles.scheduledAt} <= now()`))
+    .returning({ id: articles.id });
+  return rows.length;
+}
+
+// Mengembalikan fungsi supaya query builder (yang bisa di-await) tidak ikut terselesaikan oleh async.
+async function base() {
+  const db = await getDb();
+  return () =>
+    db
+      .select(cardFields)
+      .from(articles)
+      .leftJoin(categories, eq(articles.categoryId, categories.id))
+      .leftJoin(users, eq(articles.authorId, users.id));
+}
+
+export async function latest(limit: number, excludeIds: number[] = [], kind?: string): Promise<Card[]> {
+  const conds: SQL[] = [live];
+  if (excludeIds.length) conds.push(sql`${articles.id} not in (${sql.join(excludeIds.map((i) => sql`${i}`), sql`, `)})`);
+  if (kind) conds.push(eq(articles.kind, kind));
+  return (await base())().where(and(...conds)).orderBy(desc(articles.publishedAt)).limit(limit);
+}
+
+export async function byCategory(slug: string, limit: number, offset = 0, excludeIds: number[] = []): Promise<Card[]> {
+  const conds: SQL[] = [live, eq(categories.slug, slug)];
+  if (excludeIds.length) conds.push(sql`${articles.id} not in (${sql.join(excludeIds.map((i) => sql`${i}`), sql`, `)})`);
+  return (await base())().where(and(...conds)).orderBy(desc(articles.publishedAt)).limit(limit).offset(offset);
+}
+
+export async function countByCategory(slug: string | null): Promise<number> {
+  const db = await getDb();
+  const q = db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(articles)
+    .leftJoin(categories, eq(articles.categoryId, categories.id));
+  const [r] = await q.where(slug ? and(live, eq(categories.slug, slug)) : live);
+  return r?.n ?? 0;
+}
+
+export async function listLatestPage(limit: number, offset: number): Promise<Card[]> {
+  return (await base())().where(live).orderBy(desc(articles.publishedAt)).limit(limit).offset(offset);
+}
+
+export async function popular(limit: number): Promise<Card[]> {
+  return (await base())()
+    .where(and(live, sql`${articles.views} > 0`))
+    .orderBy(desc(articles.views), desc(articles.publishedAt))
+    .limit(limit);
+}
+
+export async function categoriesList() {
+  const db = await getDb();
+  return db.select().from(categories).orderBy(categories.position);
+}
+
+export async function categoryBySlug(slug: string) {
+  const db = await getDb();
+  const [c] = await db.select().from(categories).where(eq(categories.slug, slug)).limit(1);
+  return c ?? null;
+}
+
+export async function articleBySlug(slug: string) {
+  const db = await getDb();
+  const [row] = await db
+    .select({
+      a: articles,
+      categorySlug: categories.slug,
+      categoryName: categories.name,
+      authorName: users.name,
+    })
+    .from(articles)
+    .leftJoin(categories, eq(articles.categoryId, categories.id))
+    .leftJoin(users, eq(articles.authorId, users.id))
+    .where(and(eq(articles.slug, slug), live))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function related(categorySlug: string | null, excludeId: number, limit: number): Promise<Card[]> {
+  if (!categorySlug) return [];
+  return (await base())()
+    .where(and(live, eq(categories.slug, categorySlug), sql`${articles.id} <> ${excludeId}`))
+    .orderBy(desc(articles.publishedAt))
+    .limit(limit);
+}
+
+export async function search(q: string, opts: { category?: string; sort: "relevan" | "terbaru"; limit: number; offset: number }) {
+  const term = `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
+  const match = or(ilike(articles.title, term), ilike(articles.summary, term), ilike(articles.body, term))!;
+  const conds: SQL[] = [live, match];
+  if (opts.category) conds.push(eq(categories.slug, opts.category));
+  const where = and(...conds);
+  const db = await getDb();
+  const [{ n }] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(articles)
+    .leftJoin(categories, eq(articles.categoryId, categories.id))
+    .where(where);
+  const titleHit = sql`(case when ${articles.title} ilike ${term} then 0 else 1 end)`;
+  const rows = await (await base())()
+    .where(where)
+    .orderBy(...(opts.sort === "relevan" ? [titleHit, desc(articles.publishedAt)] : [desc(articles.publishedAt)]))
+    .limit(opts.limit)
+    .offset(opts.offset);
+  return { total: n, rows };
+}
+
+export async function homepageData() {
+  const db = await getDb();
+  const [cfg] = await db.select().from(homepage).where(eq(homepage.id, 1)).limit(1);
+  const picksIds = cfg?.picks ?? [];
+  let featured: Card | null = null;
+  if (cfg?.featuredId) {
+    [featured] = await (await base())().where(and(live, eq(articles.id, cfg.featuredId))).limit(1);
+  }
+  if (!featured) [featured] = await latest(1);
+  let picks: Card[] = [];
+  if (picksIds.length) {
+    const rows = await (await base())().where(and(live, inArray(articles.id, picksIds)));
+    picks = picksIds.map((id) => rows.find((r) => r.id === id)).filter((r): r is Card => !!r);
+  }
+  return {
+    featured: featured ?? null,
+    tickerOn: cfg?.tickerOn ?? true,
+    tickerText: cfg?.tickerText ?? "Terkini",
+    picks,
+  };
+}

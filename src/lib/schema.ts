@@ -1,0 +1,97 @@
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  serial,
+  text,
+  timestamp,
+} from "drizzle-orm/pg-core";
+
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  role: text("role").notNull().default("penulis"),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const categories = pgTable("categories", {
+  id: serial("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  position: integer("position").notNull().default(0),
+});
+
+export const articles = pgTable(
+  "articles",
+  {
+    id: serial("id").primaryKey(),
+    slug: text("slug").notNull().unique(),
+    title: text("title").notNull().default(""),
+    summary: text("summary").notNull().default(""),
+    body: text("body").notNull().default(""),
+    kind: text("kind").notNull().default("berita"),
+    categoryId: integer("category_id").references(() => categories.id),
+    authorId: integer("author_id").references(() => users.id),
+    status: text("status").notNull().default("draf"),
+    imageUrl: text("image_url").notNull().default(""),
+    imageAlt: text("image_alt").notNull().default(""),
+    imageCaption: text("image_caption").notNull().default(""),
+    imageCredit: text("image_credit").notNull().default(""),
+    metaDescription: text("meta_description").notNull().default(""),
+    correctionNote: text("correction_note").notNull().default(""),
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    views: integer("views").notNull().default(0),
+    lockedBy: integer("locked_by").references(() => users.id),
+    lockedAt: timestamp("locked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("articles_status_published_idx").on(t.status, t.publishedAt),
+    index("articles_category_idx").on(t.categoryId),
+  ],
+);
+
+export const revisions = pgTable("revisions", {
+  id: serial("id").primaryKey(),
+  articleId: integer("article_id").notNull().references(() => articles.id, { onDelete: "cascade" }),
+  userId: integer("user_id").references(() => users.id),
+  title: text("title").notNull(),
+  summary: text("summary").notNull(),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const notes = pgTable("notes", {
+  id: serial("id").primaryKey(),
+  articleId: integer("article_id").notNull().references(() => articles.id, { onDelete: "cascade" }),
+  userId: integer("user_id").references(() => users.id),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const notifications = pgTable("notifications", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  text: text("text").notNull(),
+  href: text("href").notNull().default(""),
+  readAt: timestamp("read_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const homepage = pgTable("homepage", {
+  id: integer("id").primaryKey(),
+  featuredId: integer("featured_id").references(() => articles.id, { onDelete: "set null" }),
+  tickerOn: boolean("ticker_on").notNull().default(true),
+  tickerText: text("ticker_text").notNull().default("Terkini"),
+  picks: jsonb("picks").$type<number[]>().notNull().default([]),
+});
+
+export type Article = typeof articles.$inferSelect;
+export type User = typeof users.$inferSelect;

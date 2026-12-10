@@ -1,0 +1,40 @@
+const OK: Record<string, string> = {
+  disimpan: "Perubahan disimpan.",
+  review: "Berita diajukan untuk review. Editor dan Redaktur diberi tahu.",
+  terbit: "Berita terbit.",
+  jadwal: "Berita dijadwalkan.",
+  batal: "Jadwal dibatalkan. Berita kembali menjadi draf.",
+  draf: "Berita dikembalikan ke draf.",
+  pulih: "Versi dipulihkan dan disimpan sebagai revisi baru.",
+  catatan: "Catatan ditambahkan.",
+  diambil: "Anda mengambil alih berita ini.",
+  dihapus: "Berita dihapus.",
+  dibuat: "Pengguna dibuat.",
+  diubah: "Pengguna diperbarui.",
+};
+
+const ERR: Record<string, string> = {
+  akses: "Peran Anda tidak punya hak untuk tindakan ini.",
+  terkunci: "Berita ini sedang dibuka orang lain. Perubahan Anda belum disimpan.",
+  "sudah-terbit": "Berita yang sudah terbit atau terjadwal hanya bisa diubah Editor atau Redaktur.",
+  "url-foto": "Alamat foto harus diawali http:// atau https://.",
+  judul: "Isi judul dulu sebelum mengajukan review.",
+  "belum-lengkap": "Daftar periksa belum lengkap. Lengkapi butir yang belum centang.",
+  waktu: "Pilih waktu tayang yang valid dan belum lewat.",
+  revisi: "Versi yang dipilih tidak ditemukan.",
+  "catatan-kosong": "Catatan tidak boleh kosong.",
+  status: "Hanya berita berstatus draf atau review yang bisa dijadwalkan.",
+  pilihan: "Pilihan Redaksi harus berisi tepat 4 berita berbeda.",
+  "belum-terbit": "Berita utama dan Pilihan Redaksi hanya boleh berisi berita yang sudah terbit.",
+  data: "Data tidak lengkap. Nama, email valid, peran, dan kata sandi minimal 10 karakter wajib diisi.",
+  email: "Email itu sudah terdaftar.",
+  diri: "Anda tidak bisa mengubah peran atau status akun Anda sendiri.",
+  ditolak: "Peran Anda tidak punya akses ke halaman itu.",
+};
+
+export function flash(sp: { ok?: string; err?: string; akses?: string }): { kind: "ok" | "err"; text: string } | null {
+  if (sp.err && ERR[sp.err]) return { kind: "err", text: ERR[sp.err] };
+  if (sp.akses === "ditolak") return { kind: "err", text: ERR.ditolak };
+  if (sp.ok && OK[sp.ok]) return { kind: "ok", text: OK[sp.ok] };
+  return null;
+}
