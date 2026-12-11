@@ -11,6 +11,9 @@ const OK: Record<string, string> = {
   dihapus: "Berita dihapus.",
   dibuat: "Pengguna dibuat.",
   diubah: "Pengguna diperbarui.",
+  "semua-keluar": "Semua perangkat lain sudah dikeluarkan. Perangkat ini tetap masuk.",
+  "dua-langkah-mati": "Verifikasi dua langkah dimatikan.",
+  "dua-langkah-diatur-ulang": "Verifikasi dua langkah pengguna itu diatur ulang dan semua sesinya dicabut.",
 };
 
 const ERR: Record<string, string> = {
@@ -30,6 +33,7 @@ const ERR: Record<string, string> = {
   email: "Email itu sudah terdaftar.",
   diri: "Anda tidak bisa mengubah peran atau status akun Anda sendiri.",
   ditolak: "Peran Anda tidak punya akses ke halaman itu.",
+  wajib: "Peran Anda wajib mengaktifkan verifikasi dua langkah sebelum memakai ruang redaksi.",
 };
 
 export function flash(sp: { ok?: string; err?: string; akses?: string }): { kind: "ok" | "err"; text: string } | null {

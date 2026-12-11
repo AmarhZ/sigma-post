@@ -7,7 +7,9 @@ import { users, type User } from "./schema";
 import { can } from "./permissions";
 
 const COOKIE = "wl-session";
+const PENDING = "wl-2fa";
 const MAX_AGE = 60 * 60 * 12;
+const PENDING_AGE = 5 * 60;
 
 function key(): Uint8Array {
   const s = process.env.AUTH_SECRET;
@@ -15,26 +17,60 @@ function key(): Uint8Array {
   return new TextEncoder().encode(s);
 }
 
-export async function createSession(userId: number): Promise<void> {
-  const token = await new SignJWT({})
+const cookieBase = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  secure: process.env.NODE_ENV === "production",
+  path: "/",
+};
+
+/** Sesi penuh. Claim "v" harus sama dengan session_version pengguna, jadi menaikkannya mencabut semua sesi lama. */
+export async function createSession(user: Pick<User, "id" | "sessionVersion">): Promise<void> {
+  const token = await new SignJWT({ v: user.sessionVersion })
     .setProtectedHeader({ alg: "HS256" })
-    .setSubject(String(userId))
+    .setSubject(String(user.id))
     .setIssuedAt()
     .setExpirationTime(`${MAX_AGE}s`)
     .sign(key());
   const jar = await cookies();
-  jar.set(COOKIE, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: MAX_AGE,
-  });
+  jar.set(COOKIE, token, { ...cookieBase, maxAge: MAX_AGE });
+  jar.delete(PENDING);
 }
 
 export async function destroySession(): Promise<void> {
   const jar = await cookies();
   jar.delete(COOKIE);
+  jar.delete(PENDING);
+}
+
+/** Kata sandi sudah benar, kode dua langkah belum. Cookie ini tidak memberi akses ke apa pun. */
+export async function createPending(userId: number): Promise<void> {
+  const token = await new SignJWT({ purpose: "2fa" })
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(String(userId))
+    .setIssuedAt()
+    .setExpirationTime(`${PENDING_AGE}s`)
+    .sign(key());
+  const jar = await cookies();
+  jar.set(PENDING, token, { ...cookieBase, maxAge: PENDING_AGE });
+}
+
+export async function readPending(): Promise<number | null> {
+  const jar = await cookies();
+  const token = jar.get(PENDING)?.value;
+  if (!token) return null;
+  try {
+    const { payload } = await jwtVerify(token, key());
+    if (payload.purpose !== "2fa") return null;
+    const id = Number(payload.sub);
+    return Number.isInteger(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function clearPending(): Promise<void> {
+  (await cookies()).delete(PENDING);
 }
 
 /** Pengguna aktif dari cookie sesi, atau null. Peran dibaca ulang dari basis data setiap kali. */
@@ -48,15 +84,22 @@ export async function getUser(): Promise<User | null> {
     if (!Number.isInteger(id)) return null;
     const db = await getDb();
     const [u] = await db.select().from(users).where(eq(users.id, id)).limit(1);
-    return u && u.active ? u : null;
+    if (!u || !u.active || payload.v !== u.sessionVersion) return null;
+    return u;
   } catch {
     return null;
   }
 }
 
-export async function requireUser(): Promise<User> {
+/** Dengan REQUIRE_2FA=1, Editor dan Redaktur tanpa dua langkah hanya boleh membuka halaman Akun (allowSetup). */
+export function needsTwoFactorSetup(u: User): boolean {
+  return process.env.REQUIRE_2FA === "1" && u.role !== "penulis" && !u.totpEnabled;
+}
+
+export async function requireUser(allowSetup = false): Promise<User> {
   const u = await getUser();
   if (!u) redirect("/admin/masuk");
+  if (!allowSetup && needsTwoFactorSetup(u)) redirect("/admin/akun?wajib=1");
   return u;
 }
 

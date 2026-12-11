@@ -11,6 +11,15 @@ Arah desain ada di `DESIGN.md`. Logo Sigma Post bersifat sementara.
 - Peran: Penulis, Editor, Redaktur. Tabel hak ada di halaman Pengguna dan peran.
 - Belum ada (sengaja tidak ditampilkan): unggah foto, komentar, buletin, video, halaman Media dan Pengaturan.
 
+## Keamanan login
+
+- Percobaan login dibatasi: 5 kegagalan per akun dan 20 per alamat IP dalam 15 menit. Setelah itu login ditolak, bahkan dengan kata sandi benar, sampai jendela berlalu.
+- Verifikasi dua langkah (TOTP, kompatibel dengan Google Authenticator, Aegis, 2FAS) diaktifkan di menu Akun saya. Tersedia 8 kode pemulihan sekali pakai. Rahasia TOTP disimpan terenkripsi (AES-256-GCM, kunci turunan `AUTH_SECRET`), dan satu kode tidak bisa dipakai dua kali.
+- Mengganti kata sandi atau memilih Keluar dari perangkat lain mencabut semua sesi lama.
+- Isi `REQUIRE_2FA=1` untuk mewajibkan Editor dan Redaktur mengaktifkan dua langkah. Selama belum aktif, mereka hanya bisa membuka halaman Akun saya.
+- Bila ponsel Redaktur hilang dan kode pemulihan habis, Redaktur lain bisa mengatur ulang dua langkahnya di halaman Pengguna dan peran. Untuk satu-satunya Redaktur, hapus kolom `totp_enabled` langsung di database Neon.
+- Mengganti `AUTH_SECRET` membuat rahasia TOTP yang tersimpan tidak terbaca. Atur ulang dua langkah semua akun bila itu terjadi.
+
 ## Menjalankan di komputer sendiri
 
 Butuh Node 22 dan satu database Postgres (disarankan project Neon gratis).
@@ -43,4 +52,4 @@ Masuk di `/admin/masuk` dengan `redaktur@sigmapost.example`, `editor@sigmapost.e
 - Sesi: cookie `wl-session` (JWT HS256, 12 jam) yang peran penggunanya dibaca ulang dari database di setiap permintaan.
 - Penguncian edit: kunci berlaku 5 menit dan diperbarui tiap menit selama editor terbuka. Editor dan Redaktur bisa mengambil alih.
 - Isi berita memakai teks biasa: baris kosong memisahkan paragraf, `## ` subjudul, `> ` kutipan, `- ` daftar.
-- Batas yang diketahui: belum ada pembatasan percobaan login, belum ada unggah berkas, tidak ada uji otomatis.
+- Batas yang diketahui: belum ada unggah berkas dan tidak ada uji otomatis di dalam repo. Pembatas login memakai tabel `login_attempts` dan membaca alamat IP dari header `x-forwarded-for` (di Vercel diisi platform).

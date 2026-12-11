@@ -4,7 +4,9 @@ import bcrypt from "bcryptjs";
 import { and, desc, eq, inArray, isNull, lt, ne, or } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { createSession, destroySession, getUser, requirePermission, requireUser } from "@/lib/auth";
+import { clearPending, createPending, createSession, destroySession, getUser, readPending, requirePermission, requireUser } from "@/lib/auth";
+import { BLOCKED_MESSAGE, clearAccount, clientIp, isBlocked, recordFailure } from "@/lib/ratelimit";
+import { decryptSecret, normalizeRecovery, verifyTotp } from "@/lib/totp";
 import { getDb } from "@/lib/db";
 import { articles, homepage, notes, notifications, revisions, users } from "@/lib/schema";
 import { can, canEditArticle, ROLES } from "@/lib/permissions";
@@ -17,15 +19,71 @@ const str = (f: FormData, k: string, max = 20000) => String(f.get(k) ?? "").slic
 // Hash sungguhan untuk menyamakan waktu respons saat email tidak ditemukan.
 const DUMMY_HASH = bcrypt.hashSync("tidak-dipakai", 10);
 
-export async function login(_prev: { error: string } | null, form: FormData): Promise<{ error: string }> {
+type LoginState = { error: string } | null;
+
+export async function login(_prev: LoginState, form: FormData): Promise<LoginState> {
   const email = str(form, "email", 200).trim().toLowerCase();
   const password = str(form, "password", 200);
+  const keys = { account: `akun:${email}`, ip: `ip:${await clientIp()}` };
+  if (await isBlocked(keys)) return { error: BLOCKED_MESSAGE };
+
   const db = await getDb();
   const [u] = await db.select().from(users).where(eq(users.email, email)).limit(1);
   const ok = await bcrypt.compare(password, u?.passwordHash ?? DUMMY_HASH);
-  if (!u || !u.active || !ok) return { error: "Email atau kata sandi salah, atau akun dinonaktifkan." };
-  await createSession(u.id);
+  if (!u || !u.active || !ok) {
+    await recordFailure(keys);
+    return { error: "Email atau kata sandi salah, atau akun dinonaktifkan." };
+  }
+  if (u.totpEnabled && u.totpSecret) {
+    await createPending(u.id);
+    redirect("/admin/masuk?langkah=kode");
+  }
+  await clearAccount(keys.account);
+  await createSession(u);
   redirect("/admin");
+}
+
+export async function verifyTwoFactor(_prev: LoginState, form: FormData): Promise<LoginState> {
+  const userId = await readPending();
+  if (!userId) redirect("/admin/masuk");
+  const keys = { account: `2fa:${userId}`, ip: `ip:${await clientIp()}` };
+  if (await isBlocked(keys)) return { error: BLOCKED_MESSAGE };
+
+  const db = await getDb();
+  const [u] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  if (!u || !u.active || !u.totpEnabled || !u.totpSecret) redirect("/admin/masuk");
+
+  const input = str(form, "kode", 40).trim();
+  let accepted = false;
+  const step = verifyTotp(decryptSecret(u.totpSecret), input);
+  if (step !== null && step > u.totpLastStep) {
+    // Langkah yang sama tidak boleh dipakai dua kali.
+    await db.update(users).set({ totpLastStep: step }).where(eq(users.id, u.id));
+    accepted = true;
+  } else if (step === null) {
+    const wanted = normalizeRecovery(input);
+    if (wanted.length === 10) {
+      for (const hash of u.recoveryCodes) {
+        if (await bcrypt.compare(wanted, hash)) {
+          await db.update(users).set({ recoveryCodes: u.recoveryCodes.filter((h) => h !== hash) }).where(eq(users.id, u.id));
+          accepted = true;
+          break;
+        }
+      }
+    }
+  }
+  if (!accepted) {
+    await recordFailure(keys);
+    return { error: "Kode salah atau sudah dipakai. Masukkan kode 6 digit terbaru, atau satu kode pemulihan." };
+  }
+  await clearAccount(keys.account);
+  await createSession(u);
+  redirect("/admin");
+}
+
+export async function cancelTwoFactor() {
+  await clearPending();
+  redirect("/admin/masuk");
 }
 
 export async function logout() {

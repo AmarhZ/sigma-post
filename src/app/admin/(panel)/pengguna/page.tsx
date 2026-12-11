@@ -7,6 +7,7 @@ import { PERMISSIONS, ROLES } from "@/lib/permissions";
 import { flash } from "@/lib/messages";
 import { Flash } from "@/components/Flash";
 import { createUser, updateUser } from "../../actions";
+import { resetUserTwoFactor } from "../../akun-actions";
 
 export const metadata: Metadata = { title: "Pengguna dan peran" };
 
@@ -24,7 +25,7 @@ export default async function Pengguna({ searchParams }: { searchParams: Promise
       <div className="table-wrap" style={{ marginBottom: 32 }}>
         <table>
           <caption className="sr-only">Daftar pengguna</caption>
-          <thead><tr><th scope="col">Nama</th><th scope="col">Email</th><th scope="col">Peran dan status</th></tr></thead>
+          <thead><tr><th scope="col">Nama</th><th scope="col">Email</th><th scope="col">Peran dan status</th><th scope="col">Dua langkah</th></tr></thead>
           <tbody>
             {list.map((u) => (
               <tr key={u.id}>
@@ -47,6 +48,17 @@ export default async function Pengguna({ searchParams }: { searchParams: Promise
                       <button className="btn secondary small" type="submit">Simpan</button>
                     </form>
                   )}
+                </td>
+                <td>
+                  {u.totpEnabled ? (
+                    u.id === me.id ? <span>Aktif</span> : (
+                      <form action={resetUserTwoFactor}>
+                        <input type="hidden" name="userId" value={u.id} />
+                        <span style={{ marginRight: 8 }}>Aktif</span>
+                        <button className="btn secondary small" type="submit">Atur ulang</button>
+                      </form>
+                    )
+                  ) : <span className="meta">Belum aktif</span>}
                 </td>
               </tr>
             ))}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { needsTwoFactorSetup, requireUser } from "@/lib/auth";
 import { unreadCount } from "@/lib/admin-data";
 import { can, roleLabel } from "@/lib/permissions";
 import { logout } from "../actions";
@@ -7,7 +7,7 @@ import { AdminNav } from "./AdminNav";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
-  const user = await requireUser();
+  const user = await requireUser(true);
   const unread = await unreadCount(user.id);
   const items = [
     { href: "/admin", label: "Berita", exact: true },
@@ -15,6 +15,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     { href: "/admin/beranda", label: "Atur beranda", hide: !can(user.role, "homepage") },
     { href: "/admin/pengguna", label: "Pengguna dan peran", hide: !can(user.role, "users") },
     { href: "/admin/notifikasi", label: "Notifikasi", badge: unread },
+    { href: "/admin/akun", label: "Akun saya" },
   ].filter((i) => !i.hide);
   return (
     <div className="admin">
@@ -27,7 +28,15 @@ export default async function PanelLayout({ children }: { children: React.ReactN
           <form action={logout}><button className="link-btn" type="submit">Keluar</button></form>
         </div>
       </aside>
-      <div id="isi" tabIndex={-1} className="admin-main">{children}</div>
+      <div id="isi" tabIndex={-1} className="admin-main">
+        {!user.totpEnabled && user.role !== "penulis" && (
+          <div className="banner warn" role="status">
+            {needsTwoFactorSetup(user) ? "Wajib: " : "Saran: "}
+            akun {roleLabel(user.role)} sebaiknya memakai verifikasi dua langkah. <Link href="/admin/akun">Aktifkan di Akun saya</Link>.
+          </div>
+        )}
+        {children}
+      </div>
     </div>
   );
 }
