@@ -18,10 +18,10 @@ function Thumb({ c, eager }: { c: CardT; eager?: boolean }) {
     // eslint-disable-next-line @next/next/no-img-element
     <img
       className="thumb"
-      src={c.imageUrl}
+      src={c.imageThumbUrl || c.imageUrl}
       alt={c.imageAlt}
-      width={600}
-      height={400}
+      width={c.imageThumbUrl ? 640 : 600}
+      height={c.imageThumbUrl && c.imageWidth ? Math.round((640 * c.imageHeight) / c.imageWidth) : 400}
       loading={eager ? undefined : "lazy"}
       fetchPriority={eager ? "high" : undefined}
     />

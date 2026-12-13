@@ -4,7 +4,9 @@ import * as schema from "./schema";
 
 export type Db = NeonHttpDatabase<typeof schema>;
 
-let pending: Promise<Db> | undefined;
+// Disimpan di globalThis: Next membundel rute dan halaman terpisah, dan tanpa ini
+// tiap bundel membuka kumpulan koneksi sendiri.
+const g = globalThis as unknown as { __sigmaDb?: Promise<Db> };
 
 async function connect(): Promise<Db> {
   const url = process.env.DATABASE_URL;
@@ -20,6 +22,6 @@ async function connect(): Promise<Db> {
 }
 
 export function getDb(): Promise<Db> {
-  pending ??= connect();
-  return pending;
+  g.__sigmaDb ??= connect();
+  return g.__sigmaDb;
 }

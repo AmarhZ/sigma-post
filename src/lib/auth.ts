@@ -78,17 +78,22 @@ export async function getUser(): Promise<User | null> {
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
   if (!token) return null;
+  const secret = key(); // AUTH_SECRET kosong harus gagal keras, bukan diam-diam mengeluarkan semua orang
+  let id: number;
+  let version: unknown;
   try {
-    const { payload } = await jwtVerify(token, key());
-    const id = Number(payload.sub);
-    if (!Number.isInteger(id)) return null;
-    const db = await getDb();
-    const [u] = await db.select().from(users).where(eq(users.id, id)).limit(1);
-    if (!u || !u.active || payload.v !== u.sessionVersion) return null;
-    return u;
+    const { payload } = await jwtVerify(token, secret);
+    id = Number(payload.sub);
+    version = payload.v;
   } catch {
-    return null;
+    return null; // token rusak atau kedaluwarsa
   }
+  if (!Number.isInteger(id)) return null;
+  // Galat database sengaja tidak ditelan di sini: lebih baik halaman gagal daripada pengguna diam-diam dikeluarkan.
+  const db = await getDb();
+  const [u] = await db.select().from(users).where(eq(users.id, id)).limit(1);
+  if (!u || !u.active || version !== u.sessionVersion) return null;
+  return u;
 }
 
 /** Dengan REQUIRE_2FA=1, Editor dan Redaktur tanpa dua langkah hanya boleh membuka halaman Akun (allowSetup). */

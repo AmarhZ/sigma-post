@@ -5,6 +5,7 @@ import { byCategory, homepageData, latest, popular, publishDue } from "@/lib/que
 import { formatDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
+export const metadata = { alternates: { canonical: "/" } };
 
 export default async function Home() {
   await publishDue();
@@ -46,7 +47,16 @@ export default async function Home() {
           <article className="lead">
             {f.imageUrl && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img className="thumb" src={f.imageUrl} alt={f.imageAlt} width={1280} height={720} fetchPriority="high" />
+              <img
+                className="thumb"
+                src={f.imageUrl}
+                srcSet={f.imageThumbUrl ? `${f.imageThumbUrl} 640w, ${f.imageUrl} 1600w` : undefined}
+                sizes="(min-width: 960px) 62vw, 100vw"
+                alt={f.imageAlt}
+                width={f.imageWidth || 1280}
+                height={f.imageHeight || 720}
+                fetchPriority="high"
+              />
             )}
             <Kicker c={f} />
             <h2><Link href={`/berita/${f.slug}`}>{f.title}</Link></h2>

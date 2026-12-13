@@ -7,9 +7,10 @@ import { byCategory, categoryBySlug, countByCategory, popular, publishDue } from
 export const dynamic = "force-dynamic";
 const PER = 8;
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ halaman?: string }> }): Promise<Metadata> {
   const c = await categoryBySlug((await params).slug);
-  return { title: c ? c.name : "Kategori tidak ditemukan" };
+  const page = Math.max(1, Number.parseInt((await searchParams).halaman ?? "1", 10) || 1);
+  return c ? { title: c.name, alternates: { canonical: page > 1 ? `/kategori/${c.slug}?halaman=${page}` : `/kategori/${c.slug}` } } : { title: "Kategori tidak ditemukan" };
 }
 
 export default async function Kategori({

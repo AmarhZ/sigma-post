@@ -9,6 +9,9 @@ export type Card = {
   summary: string;
   kind: string;
   imageUrl: string;
+  imageThumbUrl: string;
+  imageWidth: number;
+  imageHeight: number;
   imageAlt: string;
   publishedAt: Date | null;
   categorySlug: string | null;
@@ -23,6 +26,9 @@ const cardFields = {
   summary: articles.summary,
   kind: articles.kind,
   imageUrl: articles.imageUrl,
+  imageThumbUrl: articles.imageThumbUrl,
+  imageWidth: articles.imageWidth,
+  imageHeight: articles.imageHeight,
   imageAlt: articles.imageAlt,
   publishedAt: articles.publishedAt,
   categorySlug: categories.slug,
@@ -165,4 +171,25 @@ export async function homepageData() {
     tickerText: cfg?.tickerText ?? "Terkini",
     picks,
   };
+}
+
+/** Daftar berita terbit untuk sitemap dan umpan RSS. */
+export async function publishedForFeeds(limit: number) {
+  const db = await getDb();
+  return db
+    .select({
+      slug: articles.slug,
+      title: articles.title,
+      summary: articles.summary,
+      publishedAt: articles.publishedAt,
+      updatedAt: articles.updatedAt,
+      categoryName: categories.name,
+      authorName: users.name,
+    })
+    .from(articles)
+    .leftJoin(categories, eq(articles.categoryId, categories.id))
+    .leftJoin(users, eq(articles.authorId, users.id))
+    .where(live)
+    .orderBy(desc(articles.publishedAt))
+    .limit(limit);
 }

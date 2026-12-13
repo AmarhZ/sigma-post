@@ -1,12 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
-const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+import { SITE, SITE_DESC, SITE_NAME } from "@/lib/site";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
-  title: { default: "Sigma Post", template: "%s | Sigma Post" },
-  description: "Berita terkini dari ruang redaksi Sigma Post.",
+  title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
+  description: SITE_DESC,
+  openGraph: { siteName: SITE_NAME, locale: "id_ID", type: "website" },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
@@ -18,6 +20,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="id" suppressHydrationWarning>
       <head>
+        <link rel="alternate" type="application/rss+xml" title={SITE_NAME} href="/feed.xml" />
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>

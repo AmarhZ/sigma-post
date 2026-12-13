@@ -41,7 +41,7 @@ export function splitHighlight(text: string, query: string): { text: string; hit
 export type Checklist = { id: string; label: string; ok: boolean }[];
 
 export function publishChecklist(a: {
-  title: string; summary: string; body: string; imageUrl: string; imageCaption: string; categoryId: number | null;
+  title: string; summary: string; body: string; imageUrl: string; imageAlt: string; imageCaption: string; categoryId: number | null;
 }): Checklist {
   return [
     { id: "title", label: "Judul terisi", ok: a.title.trim().length > 0 },
@@ -49,5 +49,6 @@ export function publishChecklist(a: {
     { id: "body", label: "Isi berita terisi", ok: a.body.trim().length > 0 },
     { id: "category", label: "Kategori dipilih", ok: a.categoryId !== null },
     { id: "caption", label: "Keterangan foto terisi (jika ada foto)", ok: !a.imageUrl.trim() || a.imageCaption.trim().length > 0 },
+    { id: "alt", label: "Teks alternatif foto terisi (jika ada foto)", ok: !a.imageUrl.trim() || a.imageAlt.trim().length > 0 },
   ];
 }

@@ -9,7 +9,9 @@ Arah desain ada di `DESIGN.md`. Logo Sigma Post bersifat sementara.
 - Pembaca: beranda, Terkini, kategori, artikel, pencarian, mode gelap, kontrol ukuran teks, berbagi ke WhatsApp.
 - Ruang redaksi (`/admin`): daftar berita, editor dengan riwayat revisi, catatan internal, penguncian edit, notifikasi, jadwal tayang, pengaturan beranda, pengguna dan peran.
 - Peran: Penulis, Editor, Redaktur. Tabel hak ada di halaman Pengguna dan peran.
-- Belum ada (sengaja tidak ditampilkan): unggah foto, komentar, buletin, video, halaman Media dan Pengaturan.
+- SEO: `/sitemap.xml`, `/robots.txt`, umpan RSS di `/feed.xml`, tautan kanonis, Open Graph, dan data terstruktur `NewsArticle` di tiap berita. Halaman admin dan hasil pencarian tidak diindeks. Pastikan `NEXT_PUBLIC_SITE_URL` berisi alamat produksi, karena semua alamat penuh diambil dari sana. Setelah situs tayang, daftarkan `/sitemap.xml` di Google Search Console.
+- Unggah foto: JPG, PNG, atau WebP sampai 4 MB (foto ponsel yang lebih besar diperkecil di browser). Server memeriksa isi berkas, menghapus metadata termasuk lokasi GPS, lalu menyimpan dua ukuran WebP (1600 dan 640 piksel). Foto yang diganti atau dihapus dari berita tidak ikut terhapus dari Blob.
+- Belum ada (sengaja tidak ditampilkan): komentar, buletin, video, halaman Media dan Pengaturan.
 
 ## Keamanan login
 
@@ -43,8 +45,9 @@ Masuk di `/admin/masuk` dengan `redaktur@sigmapost.example`, `editor@sigmapost.e
    - `AUTH_SECRET`: hasil `openssl rand -base64 32`
    - `CRON_SECRET`: string acak panjang
    - `NEXT_PUBLIC_SITE_URL`: alamat situs, misalnya `https://situsanda.vercel.app`
-4. Dari komputer Anda, jalankan migrasi dan seed ke database Neon: isi `.env.local` dengan `DATABASE_URL` Neon dan `SEED_PASSWORD`, lalu `npm run db:migrate` dan `npm run db:seed`.
-5. Deploy. Cron harian di `vercel.json` memanggil `/api/cron/publish`. Di paket Hobby, cron hanya boleh berjalan sehari sekali. Berita terjadwal tetap tayang tepat waktu karena setiap kunjungan ke situs ikut menerbitkan yang sudah jatuh tempo. Cron menjadi cadangan saat situs sepi.
+4. Di Vercel, buka Storage, buat Blob store, lalu hubungkan ke project ini. Vercel mengisi `BLOB_READ_WRITE_TOKEN` otomatis. Tanpa langkah ini unggah foto ditolak di produksi dengan pesan yang jelas.
+5. Dari komputer Anda, jalankan migrasi dan seed ke database Neon: isi `.env.local` dengan `DATABASE_URL` Neon dan `SEED_PASSWORD`, lalu `npm run db:migrate` dan `npm run db:seed`.
+6. Deploy. Cron harian di `vercel.json` memanggil `/api/cron/publish`. Di paket Hobby, cron hanya boleh berjalan sehari sekali. Berita terjadwal tetap tayang tepat waktu karena setiap kunjungan ke situs ikut menerbitkan yang sudah jatuh tempo. Cron menjadi cadangan saat situs sepi.
 
 ## Catatan teknis
 

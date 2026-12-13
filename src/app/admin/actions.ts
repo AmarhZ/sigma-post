@@ -145,11 +145,21 @@ export async function saveArticle(id: number, form: FormData) {
   const body = str(form, "body");
   const categoryId = Number(str(form, "categoryId", 10)) || null;
   const imageUrl = str(form, "imageUrl", 500).trim();
-  if (imageUrl && !/^https?:\/\//i.test(imageUrl)) back(id, "err", "url-foto");
+  let imageThumbUrl = str(form, "imageThumbUrl", 500).trim();
+  let imageWidth = Number(str(form, "imageWidth", 6)) || 0;
+  let imageHeight = Number(str(form, "imageHeight", 6)) || 0;
+  const safeUrl = (u: string) => /^https?:\/\//i.test(u) || /^\/uploads\/[a-z0-9-]+\.webp$/.test(u);
+  if (imageUrl && !safeUrl(imageUrl)) back(id, "err", "url-foto");
+  if (imageThumbUrl && !safeUrl(imageThumbUrl)) imageThumbUrl = "";
+  if (!imageUrl || imageWidth < 0 || imageWidth > 10000 || imageHeight < 0 || imageHeight > 10000) {
+    imageWidth = 0;
+    imageHeight = 0;
+  }
+  if (!imageUrl) imageThumbUrl = "";
   const kind = str(form, "kind", 10) === "opini" ? "opini" : "berita";
 
   const next = {
-    title, summary, body, categoryId, imageUrl, kind,
+    title, summary, body, categoryId, imageUrl, imageThumbUrl, imageWidth, imageHeight, kind,
     imageAlt: str(form, "imageAlt", 300).trim(),
     imageCaption: str(form, "imageCaption", 400).trim(),
     imageCredit: str(form, "imageCredit", 120).trim(),

@@ -20,7 +20,7 @@ const ERR: Record<string, string> = {
   akses: "Peran Anda tidak punya hak untuk tindakan ini.",
   terkunci: "Berita ini sedang dibuka orang lain. Perubahan Anda belum disimpan.",
   "sudah-terbit": "Berita yang sudah terbit atau terjadwal hanya bisa diubah Editor atau Redaktur.",
-  "url-foto": "Alamat foto harus diawali http:// atau https://.",
+  "url-foto": "Alamat foto harus diawali http:// atau https://, atau berasal dari unggahan.",
   judul: "Isi judul dulu sebelum mengajukan review.",
   "belum-lengkap": "Daftar periksa belum lengkap. Lengkapi butir yang belum centang.",
   waktu: "Pilih waktu tayang yang valid dan belum lewat.",

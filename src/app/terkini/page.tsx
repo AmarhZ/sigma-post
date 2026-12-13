@@ -4,7 +4,7 @@ import { Empty, Pager, Row } from "@/components/Cards";
 import { countByCategory, listLatestPage, publishDue } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Terkini" };
+export const metadata: Metadata = { title: "Terkini", alternates: { canonical: "/terkini" } };
 const PER = 10;
 
 export default async function Terkini({ searchParams }: { searchParams: Promise<{ halaman?: string }> }) {

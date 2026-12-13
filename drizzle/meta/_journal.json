@@ -15,6 +15,13 @@
       "when": 1797020818212,
       "tag": "0001_keamanan_login",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797071005879,
+      "tag": "0002_foto",
+      "breakpoints": true
     }
   ]
 }

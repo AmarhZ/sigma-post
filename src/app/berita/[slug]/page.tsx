@@ -8,9 +8,9 @@ import { Card, PopularList, SectionHead } from "@/components/Cards";
 import { articleBySlug, popular, publishDue, related } from "@/lib/queries";
 import { parseBody } from "@/lib/content";
 import { formatDateTime, readMinutes } from "@/lib/format";
+import { SITE, SITE_NAME, absolute, jsonLd } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
-const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const row = await articleBySlug((await params).slug);
@@ -20,7 +20,19 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title: a.title,
     description,
-    openGraph: { title: a.title, description, type: "article", images: a.imageUrl ? [a.imageUrl] : undefined },
+    alternates: { canonical: `/berita/${a.slug}` },
+    openGraph: {
+      title: a.title,
+      description,
+      type: "article",
+      url: `/berita/${a.slug}`,
+      publishedTime: a.publishedAt?.toISOString(),
+      modifiedTime: a.updatedAt.toISOString(),
+      section: row.categoryName ?? undefined,
+      authors: row.authorName ? [row.authorName] : undefined,
+      images: a.imageUrl ? [{ url: absolute(a.imageUrl), width: a.imageWidth || undefined, height: a.imageHeight || undefined, alt: a.imageAlt }] : undefined,
+    },
+    twitter: { card: a.imageUrl ? "summary_large_image" : "summary", title: a.title, description },
   };
 }
 
@@ -35,8 +47,24 @@ export default async function Berita({ params }: { params: Promise<{ slug: strin
   const url = `${SITE}/berita/${a.slug}`;
   const updated = a.updatedAt.getTime() - (a.publishedAt?.getTime() ?? 0) > 3600_000;
 
+  const structured = {
+    "@context": "https://schema.org",
+    "@type": a.kind === "opini" ? "OpinionNewsArticle" : "NewsArticle",
+    headline: a.title.slice(0, 110),
+    description: a.metaDescription || a.summary,
+    inLanguage: "id",
+    mainEntityOfPage: url,
+    datePublished: a.publishedAt?.toISOString(),
+    dateModified: a.updatedAt.toISOString(),
+    articleSection: row.categoryName ?? undefined,
+    image: a.imageUrl ? [absolute(a.imageUrl)] : undefined,
+    author: row.authorName ? [{ "@type": "Person", name: row.authorName }] : [{ "@type": "Organization", name: SITE_NAME }],
+    publisher: { "@type": "Organization", name: SITE_NAME, url: SITE },
+  };
+
   return (
     <SitePage current={row.categorySlug ?? undefined}>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(structured) }} />
       <ViewPing id={a.id} />
       <div className="wrap">
         <nav className="crumbs" aria-label="Jejak halaman">
@@ -62,7 +90,15 @@ export default async function Berita({ params }: { params: Promise<{ slug: strin
           {a.imageUrl && (
             <figure className="figure">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={a.imageUrl} alt={a.imageAlt} width={1280} height={720} fetchPriority="high" />
+              <img
+                src={a.imageUrl}
+                srcSet={a.imageThumbUrl ? `${a.imageThumbUrl} 640w, ${a.imageUrl} 1600w` : undefined}
+                sizes="(min-width: 1000px) 960px, 100vw"
+                alt={a.imageAlt}
+                width={a.imageWidth || 1280}
+                height={a.imageHeight || 720}
+                fetchPriority="high"
+              />
               {(a.imageCaption || a.imageCredit) && (
                 <figcaption>
                   {a.imageCaption}

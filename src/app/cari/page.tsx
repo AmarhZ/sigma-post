@@ -4,7 +4,7 @@ import { Empty, Pager, Row } from "@/components/Cards";
 import { categoriesList, publishDue, search } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Pencarian" };
+export const metadata: Metadata = { title: "Pencarian", robots: { index: false, follow: true } };
 const PER = 8;
 
 type SP = { q?: string; kategori?: string; urut?: string; halaman?: string };

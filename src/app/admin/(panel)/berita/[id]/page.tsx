@@ -12,6 +12,7 @@ import { flash } from "@/lib/messages";
 import { Flash } from "@/components/Flash";
 import { addNote, deleteArticle, restoreRevision, saveArticle, takeOver } from "../../../actions";
 import { LockKeeper } from "./LockKeeper";
+import { ImageField } from "./ImageField";
 
 export const metadata: Metadata = { title: "Editor berita" };
 const LOCK_MS = 5 * 60 * 1000;
@@ -104,12 +105,12 @@ export default async function Editor({
             </div>
 
             <h2 style={{ fontSize: 20, margin: "24px 0 12px", borderTop: "3px solid var(--ink)", paddingTop: 10 }}>Foto utama</h2>
-            <div className="field">
-              <label htmlFor="imageUrl">Alamat foto</label>
-              <input id="imageUrl" name="imageUrl" type="url" defaultValue={a.imageUrl} placeholder="https://..." />
-              <span className="hint">Kosongkan bila belum ada foto. Unggah berkas belum tersedia, jadi isi alamat foto yang sudah di-host.</span>
-            </div>
-            <div className="field"><label htmlFor="imageAlt">Teks alternatif (untuk pembaca layar)</label><input id="imageAlt" name="imageAlt" type="text" defaultValue={a.imageAlt} /></div>
+            <ImageField
+              key={`${a.id}-${a.updatedAt.getTime()}`}
+              initial={{ url: a.imageUrl, thumbUrl: a.imageThumbUrl, width: a.imageWidth, height: a.imageHeight }}
+              disabled={frozen}
+            />
+            <div className="field"><label htmlFor="imageAlt">Teks alternatif (untuk pembaca layar)</label><input id="imageAlt" name="imageAlt" type="text" defaultValue={a.imageAlt} /><span className="hint">Jelaskan apa yang terlihat di foto dalam satu kalimat. Wajib bila ada foto.</span></div>
             <div className="field"><label htmlFor="imageCaption">Keterangan foto</label><input id="imageCaption" name="imageCaption" type="text" defaultValue={a.imageCaption} /></div>
             <div className="field"><label htmlFor="imageCredit">Kredit foto</label><input id="imageCredit" name="imageCredit" type="text" defaultValue={a.imageCredit} /></div>
 
