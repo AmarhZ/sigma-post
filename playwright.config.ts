@@ -22,6 +22,6 @@ export default defineConfig({
     url: `http://localhost:${PORT}/robots.txt`,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
-    env: { UPLOAD_LOCAL: "1" },
+    env: { UPLOAD_LOCAL: "1", CRON_SECRET: "rahasia-cron-uji", ORPHAN_GRACE_MINUTES: "0" },
   },
 });

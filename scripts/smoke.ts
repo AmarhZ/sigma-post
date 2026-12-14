@@ -24,6 +24,8 @@ async function main() {
   cek("beranda terbuka", home.status === 200 && /<h1/.test(html), `status ${home.status}`);
   const h = home.headers;
   cek("header keamanan", h.get("x-content-type-options") === "nosniff" && h.get("x-frame-options") === "DENY" && !!h.get("referrer-policy"));
+  cek("CSP terpasang", /default-src 'self'/.test(h.get("content-security-policy") ?? "") && /frame-ancestors 'none'/.test(h.get("content-security-policy") ?? ""));
+  cek("beranda boleh di-cache CDN 60 detik", /s-maxage=60/.test(h.get("cache-control") ?? ""), h.get("cache-control") ?? "tanpa header");
   cek("tidak membocorkan X-Powered-By", !h.get("x-powered-by"));
   cek("tautan RSS di head", /rel="alternate"[^>]*application\/rss\+xml/.test(html));
 
@@ -52,6 +54,7 @@ async function main() {
   cek("/admin mengarah ke halaman masuk bila belum login", admin.status >= 300 && admin.status < 400 && /\/admin\/masuk/.test(admin.headers.get("location") ?? ""));
   const masuk = await ambil("/admin/masuk");
   cek("halaman masuk tidak diindeks", /noindex/.test(await masuk.text()));
+  cek("halaman masuk tidak di-cache", !/s-maxage/.test(masuk.headers.get("cache-control") ?? "") && !/public/.test(masuk.headers.get("cache-control") ?? ""), masuk.headers.get("cache-control") ?? "");
 
   const cron = await ambil("/api/cron/publish");
   cek("cron menolak tanpa rahasia", cron.status === 401, `status ${cron.status}`);

@@ -17,6 +17,7 @@ Arah desain ada di `DESIGN.md`. Logo Sigma Post bersifat sementara.
 - Koreksi: isi "Catatan koreksi" di editor. Catatan tampil di bawah berita beserta tanggalnya, dan semua koreksi terkumpul di `/koreksi` (ada tautannya di footer).
 - Log audit (Redaktur saja, menu "Log audit"): mencatat masuk dan keluar, perubahan keamanan akun, pembuatan, penerbitan, penjadwalan, penghapusan, pemulihan revisi, dan perubahan koreksi berita, pengaturan beranda, serta pengguna. Isi berita, kata sandi, dan kode tidak pernah dicatat. Catatan hanya bisa dibaca dari aplikasi, tidak ada tombol hapus atau ubah.
 - SEO: `/sitemap.xml`, `/robots.txt`, umpan RSS di `/feed.xml`, tautan kanonis, Open Graph, dan data terstruktur `NewsArticle` di tiap berita. Halaman admin dan hasil pencarian tidak diindeks. Pastikan `NEXT_PUBLIC_SITE_URL` berisi alamat produksi, karena semua alamat penuh diambil dari sana. Setelah situs tayang, daftarkan `/sitemap.xml` di Google Search Console.
+- Foto yatim (terunggah tetapi tidak dipakai berita mana pun, termasuk foto lama yang diganti) dihapus otomatis oleh cron harian setelah 24 jam. Ubah masa tenggang dengan `ORPHAN_GRACE_MINUTES`.
 - Unggah foto: JPG, PNG, atau WebP sampai 4 MB (foto ponsel yang lebih besar diperkecil di browser). Server memeriksa isi berkas, menghapus metadata termasuk lokasi GPS, lalu menyimpan dua ukuran WebP (1600 dan 640 piksel). Foto yang diganti atau dihapus dari berita tidak ikut terhapus dari Blob.
 - Belum ada (sengaja tidak ditampilkan): komentar, buletin, video, halaman Media dan Pengaturan.
 
@@ -63,12 +64,12 @@ Vercel Hobby hanya untuk pemakaian pribadi atau nonkomersial menurut ketentuan V
 - Sesi: cookie `wl-session` (JWT HS256, 12 jam) yang peran penggunanya dibaca ulang dari database di setiap permintaan.
 - Penguncian edit: kunci berlaku 5 menit dan diperbarui tiap menit selama editor terbuka. Editor dan Redaktur bisa mengambil alih.
 - Isi berita memakai teks biasa: baris kosong memisahkan paragraf, `## ` subjudul, `> ` kutipan, `- ` daftar.
-- Batas yang diketahui: halaman pembaca belum di-cache (setiap kunjungan menjalankan fungsi dan kueri database), dan folder `.uploads` hanya untuk pengembangan. Pembatas login memakai tabel `login_attempts` dan membaca alamat IP dari header `x-forwarded-for` (di Vercel diisi platform).
+- Batas yang diketahui: halaman pembaca di-cache CDN selama 60 detik (berita baru atau koreksi bisa tertunda sampai semenit), dan folder `.uploads` hanya untuk pengembangan. CSP memakai `'unsafe-inline'` untuk skrip karena nonce tidak cocok dengan halaman yang di-cache; skrip, bingkai, formulir, dan koneksi ke situs lain tetap diblokir. Pembatas login memakai tabel `login_attempts` dan membaca alamat IP dari header `x-forwarded-for` (di Vercel diisi platform).
 
 ## Pengujian
 
-- `npm run test:unit`: 44 uji cepat (TOTP sesuai vektor RFC 6238, parser isi dan tanda inline, tombol toolbar, izin peran, pemrosesan foto). Tidak butuh database.
-- `npm run test:e2e`: 43 uji di browser dengan Playwright (pembaca, SEO, topik, penulis, koreksi, log audit, alur admin dari menulis sampai terbit dan hapus, unggah foto, batas percobaan masuk, verifikasi dua langkah).
+- `npm run test:unit`: 48 uji cepat (TOTP sesuai vektor RFC 6238, parser isi dan tanda inline, tombol toolbar, izin peran, pemrosesan foto, pemilihan foto yatim). Tidak butuh database.
+- `npm run test:e2e`: 46 uji di browser dengan Playwright (pembaca, SEO, topik, penulis, koreksi, log audit, alur admin dari menulis sampai terbit dan hapus, unggah foto, header CSP dan cache, pembersihan foto yatim, batas percobaan masuk, verifikasi dua langkah).
   Siapkan database kosong (cukup Postgres biasa, atau cabang Neon khusus uji), lalu:
   `DATABASE_URL=... AUTH_SECRET=... SEED_PASSWORD=... npm run db:migrate && npm run db:seed && npm run build`,
   `npx playwright install chromium`, dan `npm run test:e2e` dengan `SEED_PASSWORD` yang sama.
