@@ -9,6 +9,9 @@ import { BLOCKED_MESSAGE, clearAccount, clientIp, isBlocked, recordFailure } fro
 import { decryptSecret, normalizeRecovery, verifyTotp } from "@/lib/totp";
 import { getDb } from "@/lib/db";
 import { articles, homepage, notes, notifications, revisions, users } from "@/lib/schema";
+import { audit } from "@/lib/audit";
+import { parseTags } from "@/lib/tags";
+import { syncTags } from "@/lib/tag-store";
 import { can, canEditArticle, ROLES } from "@/lib/permissions";
 import { fromLocalInput, slugify } from "@/lib/format";
 import { publishChecklist } from "@/lib/content";
@@ -40,6 +43,7 @@ export async function login(_prev: LoginState, form: FormData): Promise<LoginSta
   }
   await clearAccount(keys.account);
   await createSession(u);
+  await audit(u, "akun", "masuk");
   redirect("/admin");
 }
 
@@ -55,6 +59,7 @@ export async function verifyTwoFactor(_prev: LoginState, form: FormData): Promis
 
   const input = str(form, "kode", 40).trim();
   let accepted = false;
+  let viaRecovery = false;
   const step = verifyTotp(decryptSecret(u.totpSecret), input);
   if (step !== null && step > u.totpLastStep) {
     // Langkah yang sama tidak boleh dipakai dua kali.
@@ -67,6 +72,7 @@ export async function verifyTwoFactor(_prev: LoginState, form: FormData): Promis
         if (await bcrypt.compare(wanted, hash)) {
           await db.update(users).set({ recoveryCodes: u.recoveryCodes.filter((h) => h !== hash) }).where(eq(users.id, u.id));
           accepted = true;
+          viaRecovery = true;
           break;
         }
       }
@@ -78,6 +84,7 @@ export async function verifyTwoFactor(_prev: LoginState, form: FormData): Promis
   }
   await clearAccount(keys.account);
   await createSession(u);
+  await audit(u, "akun", viaRecovery ? "masuk-kode-pemulihan" : "masuk", undefined, "dengan verifikasi dua langkah");
   redirect("/admin");
 }
 
@@ -87,6 +94,8 @@ export async function cancelTwoFactor() {
 }
 
 export async function logout() {
+  const u = await getUser();
+  if (u) await audit(u, "akun", "keluar");
   await destroySession();
   redirect("/admin/masuk");
 }
@@ -119,6 +128,7 @@ export async function createArticle() {
     .insert(articles)
     .values({ slug: `baru-${Date.now().toString(36)}`, authorId: user.id, status: "draf" })
     .returning({ id: articles.id });
+  await audit(user, "artikel", "dibuat", { type: "artikel", id: a.id });
   redirect(`/admin/berita/${a.id}`);
 }
 
@@ -174,6 +184,8 @@ export async function saveArticle(id: number, form: FormData) {
   slug = await uniqueSlug(slug, id);
 
   const patch: Partial<typeof articles.$inferInsert> = { ...next, slug, updatedAt: new Date() };
+  const correctionChanged = next.correctionNote !== a.correctionNote;
+  if (correctionChanged) patch.correctionAt = next.correctionNote ? new Date() : null;
   const checklist = publishChecklist(next);
   const ready = checklist.every((c) => c.ok);
   let code = "disimpan";
@@ -205,6 +217,7 @@ export async function saveArticle(id: number, form: FormData) {
   }
 
   await db.update(articles).set(patch).where(eq(articles.id, id));
+  await syncTags(id, parseTags(str(form, "tags", 400)));
 
   const [latest] = await db.select().from(revisions).where(eq(revisions.articleId, id)).orderBy(desc(revisions.id)).limit(1);
   if (!latest || latest.title !== title || latest.summary !== summary || latest.body !== body) {
@@ -212,6 +225,10 @@ export async function saveArticle(id: number, form: FormData) {
   }
 
   const label = title || "Berita tanpa judul";
+  const target = { type: "artikel", id };
+  const AKSI: Record<string, string> = { review: "diajukan-review", terbit: "terbit", jadwal: "dijadwalkan", draf: "dikembalikan-ke-draf" };
+  if (AKSI[code]) await audit(user, "artikel", AKSI[code], target, label);
+  if (correctionChanged && next.correctionNote) await audit(user, "artikel", "koreksi", target, label);
   if (code === "review") {
     const reviewers = await db.select({ id: users.id }).from(users).where(and(inArray(users.role, ["editor", "redaktur"]), eq(users.active, true)));
     await notify(reviewers.map((r) => r.id).filter((x) => x !== user.id), `${user.name} mengajukan review: ${label}`, `/admin/berita/${id}`);
@@ -236,6 +253,7 @@ export async function restoreRevision(articleId: number, revisionId: number) {
   if (!r) back(articleId, "err", "revisi");
   await db.update(articles).set({ title: r.title, summary: r.summary, body: r.body, updatedAt: new Date() }).where(eq(articles.id, articleId));
   await db.insert(revisions).values({ articleId, userId: user.id, title: r.title, summary: r.summary, body: r.body });
+  await audit(user, "artikel", "revisi-dipulihkan", { type: "artikel", id: articleId }, a.title);
   revalidatePath("/", "layout");
   back(articleId, "ok", "pulih");
 }
@@ -252,15 +270,17 @@ export async function addNote(articleId: number, form: FormData) {
 }
 
 export async function deleteArticle(id: number, form: FormData) {
-  await requirePermission("delete");
+  const user = await requirePermission("delete");
   if (form.get("confirm") !== "on") back(id, "err", "akses");
   const db = await getDb();
+  const [gone] = await db.select({ title: articles.title }).from(articles).where(eq(articles.id, id)).limit(1);
   await db.update(homepage).set({ featuredId: null }).where(eq(homepage.featuredId, id));
   const [cfg] = await db.select().from(homepage).where(eq(homepage.id, 1)).limit(1);
   if (cfg?.picks.includes(id)) {
     await db.update(homepage).set({ picks: cfg.picks.filter((p) => p !== id) }).where(eq(homepage.id, 1));
   }
   await db.delete(articles).where(eq(articles.id, id));
+  await audit(user, "artikel", "dihapus", { type: "artikel", id }, gone?.title ?? "");
   revalidatePath("/", "layout");
   redirect("/admin?ok=dihapus");
 }
@@ -291,11 +311,12 @@ export async function takeOver(id: number) {
   if (prev && prev !== user.id) {
     await notify([prev], `${user.name} mengambil alih berita: ${a.title || "tanpa judul"}`, `/admin/berita/${id}`);
   }
+  await audit(user, "artikel", "diambil-alih", { type: "artikel", id }, a.title);
   back(id, "ok", "diambil");
 }
 
 export async function scheduleArticle(form: FormData) {
-  await requirePermission("schedule");
+  const user = await requirePermission("schedule");
   const id = Number(str(form, "articleId", 10));
   const when = fromLocalInput(str(form, "scheduledAt", 20));
   const day = str(form, "hari", 10);
@@ -308,21 +329,27 @@ export async function scheduleArticle(form: FormData) {
   const ready = publishChecklist(a).every((c) => c.ok);
   if (!ready) redirect(`${target}&err=belum-lengkap`);
   await db.update(articles).set({ status: "terjadwal", scheduledAt: when, updatedAt: new Date() }).where(eq(articles.id, id));
+  await audit(user, "artikel", "dijadwalkan", { type: "artikel", id }, a.title);
   revalidatePath("/", "layout");
   redirect(`${target}&ok=jadwal`);
 }
 
 export async function cancelSchedule(form: FormData) {
-  await requirePermission("schedule");
+  const user = await requirePermission("schedule");
   const id = Number(str(form, "articleId", 10));
   const db = await getDb();
-  await db.update(articles).set({ status: "draf", scheduledAt: null, updatedAt: new Date() }).where(and(eq(articles.id, id), eq(articles.status, "terjadwal")));
+  const back2 = await db
+    .update(articles)
+    .set({ status: "draf", scheduledAt: null, updatedAt: new Date() })
+    .where(and(eq(articles.id, id), eq(articles.status, "terjadwal")))
+    .returning({ title: articles.title });
+  if (back2[0]) await audit(user, "artikel", "jadwal-dibatalkan", { type: "artikel", id }, back2[0].title);
   revalidatePath("/", "layout");
   redirect(`/admin/jadwal?bulan=${encodeURIComponent(str(form, "bulan", 7))}&hari=${encodeURIComponent(str(form, "hari", 10))}&ok=batal`);
 }
 
 export async function saveHomepage(form: FormData) {
-  await requirePermission("homepage");
+  const user = await requirePermission("homepage");
   const db = await getDb();
   const featured = Number(str(form, "featuredId", 10)) || null;
   const picks = form.getAll("pick").map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0);
@@ -335,12 +362,13 @@ export async function saveHomepage(form: FormData) {
     .insert(homepage)
     .values({ id: 1, featuredId: featured, tickerOn: form.get("tickerOn") === "on", tickerText, picks })
     .onConflictDoUpdate({ target: homepage.id, set: { featuredId: featured, tickerOn: form.get("tickerOn") === "on", tickerText, picks } });
+  await audit(user, "beranda", "diubah", { type: "beranda", id: null }, `Berita utama dan ${picks.length} pilihan redaksi`);
   revalidatePath("/", "layout");
   redirect("/admin/beranda?ok=disimpan");
 }
 
 export async function createUser(form: FormData) {
-  await requirePermission("users");
+  const me = await requirePermission("users");
   const name = str(form, "name", 100).trim();
   const email = str(form, "email", 200).trim().toLowerCase();
   const role = str(form, "role", 20);
@@ -351,7 +379,8 @@ export async function createUser(form: FormData) {
   const db = await getDb();
   const [dup] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
   if (dup) redirect("/admin/pengguna?err=email");
-  await db.insert(users).values({ name, email, role, passwordHash: await bcrypt.hash(password, 10) });
+  const [made] = await db.insert(users).values({ name, email, role, passwordHash: await bcrypt.hash(password, 10) }).returning({ id: users.id });
+  await audit(me, "pengguna", "dibuat", { type: "pengguna", id: made.id }, `${name}, peran ${role}`);
   redirect("/admin/pengguna?ok=dibuat");
 }
 
@@ -362,7 +391,13 @@ export async function updateUser(form: FormData) {
   if (id === me.id) redirect("/admin/pengguna?err=diri");
   if (!ROLES.some((r) => r.id === role)) redirect("/admin/pengguna?err=data");
   const db = await getDb();
-  await db.update(users).set({ role, active: form.get("active") === "on" }).where(eq(users.id, id));
+  const active = form.get("active") === "on";
+  const [before] = await db.select({ name: users.name, role: users.role, active: users.active }).from(users).where(eq(users.id, id)).limit(1);
+  await db.update(users).set({ role, active }).where(eq(users.id, id));
+  if (before) {
+    const changes = [before.role !== role ? `peran ${before.role} menjadi ${role}` : "", before.active !== active ? (active ? "diaktifkan" : "dinonaktifkan") : ""].filter(Boolean);
+    if (changes.length) await audit(me, "pengguna", "diubah", { type: "pengguna", id }, `${before.name}: ${changes.join(", ")}`);
+  }
   redirect("/admin/pengguna?ok=diubah");
 }
 

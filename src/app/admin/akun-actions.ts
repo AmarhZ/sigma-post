@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { createSession, requirePermission, requireUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { users } from "@/lib/schema";
+import { audit } from "@/lib/audit";
 import { BLOCKED_MESSAGE, clearAccount, clientIp, isBlocked, recordFailure } from "@/lib/ratelimit";
 import { decryptSecret, encryptSecret, generateRecoveryCodes, generateSecret, normalizeRecovery, verifyTotp } from "@/lib/totp";
 
@@ -42,6 +43,7 @@ export async function changePassword(_p: FormState, form: FormData): Promise<For
     .where(eq(users.id, user.id))
     .returning();
   await createSession(u); // sesi di perangkat lain otomatis tidak berlaku lagi
+  await audit(user, "akun", "kata-sandi-diganti");
   return { ok: "Kata sandi diganti. Perangkat lain harus masuk ulang." };
 }
 
@@ -50,6 +52,7 @@ export async function signOutEverywhere() {
   const db = await getDb();
   const [u] = await db.update(users).set({ sessionVersion: sql`${users.sessionVersion} + 1` }).where(eq(users.id, user.id)).returning();
   await createSession(u);
+  await audit(user, "akun", "keluar-dari-perangkat-lain");
   redirect("/admin/akun?ok=semua-keluar");
 }
 
@@ -91,6 +94,7 @@ export async function confirmTwoFactor(_p: FormState, form: FormData): Promise<F
   const db = await getDb();
   await db.update(users).set({ totpEnabled: true, totpLastStep: step, recoveryCodes: hashed }).where(eq(users.id, user.id));
   await clearAccount(keys.account);
+  await audit(user, "akun", "dua-langkah-aktif");
   return { ok: "Verifikasi dua langkah aktif.", codes: plain };
 }
 
@@ -102,6 +106,7 @@ export async function regenerateRecovery(_p: FormState, form: FormData): Promise
   const { plain, hashed } = await newCodes();
   const db = await getDb();
   await db.update(users).set({ recoveryCodes: hashed }).where(eq(users.id, user.id));
+  await audit(user, "akun", "kode-pemulihan-baru");
   return { ok: "Kode pemulihan baru dibuat. Kode lama tidak berlaku lagi.", codes: plain };
 }
 
@@ -117,6 +122,7 @@ export async function disableTwoFactor(_p: FormState, form: FormData): Promise<F
     .update(users)
     .set({ totpEnabled: false, totpSecret: null, recoveryCodes: [], totpLastStep: 0 })
     .where(eq(users.id, user.id));
+  await audit(user, "akun", "dua-langkah-mati");
   redirect("/admin/akun?ok=dua-langkah-mati");
 }
 
@@ -126,9 +132,19 @@ export async function resetUserTwoFactor(form: FormData) {
   const id = Number(str(form, "userId", 10));
   if (!Number.isInteger(id) || id === me.id) redirect("/admin/pengguna?err=diri");
   const db = await getDb();
+  const [target] = await db.select({ name: users.name }).from(users).where(eq(users.id, id)).limit(1);
   await db
     .update(users)
     .set({ totpEnabled: false, totpSecret: null, recoveryCodes: [], totpLastStep: 0, sessionVersion: sql`${users.sessionVersion} + 1` })
     .where(eq(users.id, id));
+  await audit(me, "pengguna", "dua-langkah-diatur-ulang", { type: "pengguna", id }, target?.name ?? "");
   redirect("/admin/pengguna?ok=dua-langkah-diatur-ulang");
+}
+
+export async function updateProfile(form: FormData) {
+  const user = await requireUser(true);
+  const bio = str(form, "bio", 300).replace(/\s+/g, " ").trim();
+  const db = await getDb();
+  await db.update(users).set({ bio }).where(eq(users.id, user.id));
+  redirect("/admin/akun?ok=profil");
 }

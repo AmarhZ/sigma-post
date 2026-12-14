@@ -2,12 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SitePage } from "@/components/SitePage";
-import { ArticleTools } from "@/components/ArticleTools";
+import { ArticleView } from "@/components/ArticleView";
 import { ViewPing } from "@/components/ViewPing";
 import { Card, PopularList, SectionHead } from "@/components/Cards";
 import { articleBySlug, popular, publishDue, related } from "@/lib/queries";
-import { parseBody } from "@/lib/content";
-import { formatDateTime, readMinutes } from "@/lib/format";
+import { tagsOfArticle } from "@/lib/tag-store";
 import { SITE, SITE_NAME, absolute, jsonLd } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -42,10 +41,8 @@ export default async function Berita({ params }: { params: Promise<{ slug: strin
   const row = await articleBySlug(slug);
   if (!row) notFound();
   const { a } = row;
-  const [more, pop] = await Promise.all([related(row.categorySlug, a.id, 3), popular(5)]);
-  const blocks = parseBody(a.body);
+  const [more, pop, topics] = await Promise.all([related(row.categorySlug, a.id, 3), popular(5), tagsOfArticle(a.id)]);
   const url = `${SITE}/berita/${a.slug}`;
-  const updated = a.updatedAt.getTime() - (a.publishedAt?.getTime() ?? 0) > 3600_000;
 
   const structured = {
     "@context": "https://schema.org",
@@ -57,8 +54,9 @@ export default async function Berita({ params }: { params: Promise<{ slug: strin
     datePublished: a.publishedAt?.toISOString(),
     dateModified: a.updatedAt.toISOString(),
     articleSection: row.categoryName ?? undefined,
+    keywords: topics.length ? topics.map((t) => t.name).join(", ") : undefined,
     image: a.imageUrl ? [absolute(a.imageUrl)] : undefined,
-    author: row.authorName ? [{ "@type": "Person", name: row.authorName }] : [{ "@type": "Organization", name: SITE_NAME }],
+    author: row.authorName ? [{ "@type": "Person", name: row.authorName, url: a.authorId ? `${SITE}/penulis/${a.authorId}` : undefined }] : [{ "@type": "Organization", name: SITE_NAME }],
     publisher: { "@type": "Organization", name: SITE_NAME, url: SITE },
   };
 
@@ -73,58 +71,7 @@ export default async function Berita({ params }: { params: Promise<{ slug: strin
             {row.categorySlug && <li><Link href={`/kategori/${row.categorySlug}`}>{row.categoryName}</Link></li>}
           </ol>
         </nav>
-        <article>
-          <header className="article-head">
-            <span className="kicker">{a.kind === "opini" ? "Opini" : "Berita"}</span>
-            <h1>{a.title}</h1>
-            {a.summary && <p className="standfirst">{a.summary}</p>}
-            <div className="byline">
-              {row.authorName && <span>Oleh {row.authorName}</span>}
-              <span>Terbit {formatDateTime(a.publishedAt)}</span>
-              {updated && <span>Diperbarui {formatDateTime(a.updatedAt)}</span>}
-              <span>{readMinutes(a.body)} menit baca</span>
-            </div>
-            <ArticleTools url={url} title={a.title} />
-          </header>
-
-          {a.imageUrl && (
-            <figure className="figure">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={a.imageUrl}
-                srcSet={a.imageThumbUrl ? `${a.imageThumbUrl} 640w, ${a.imageUrl} 1600w` : undefined}
-                sizes="(min-width: 1000px) 960px, 100vw"
-                alt={a.imageAlt}
-                width={a.imageWidth || 1280}
-                height={a.imageHeight || 720}
-                fetchPriority="high"
-              />
-              {(a.imageCaption || a.imageCredit) && (
-                <figcaption>
-                  {a.imageCaption}
-                  {a.imageCaption && a.imageCredit ? " " : ""}
-                  {a.imageCredit && <span>Foto: {a.imageCredit}</span>}
-                </figcaption>
-              )}
-            </figure>
-          )}
-
-          <div className="prose" id="isi-artikel">
-            {blocks.map((b, i) =>
-              b.type === "h2" ? <h2 key={i}>{b.text}</h2>
-              : b.type === "quote" ? <blockquote key={i}>{b.text}</blockquote>
-              : b.type === "list" ? <ul key={i}>{b.items.map((it, j) => <li key={j}>{it}</li>)}</ul>
-              : <p key={i}>{b.text}</p>,
-            )}
-          </div>
-
-          {a.correctionNote && (
-            <aside className="correction" aria-label="Catatan koreksi">
-              <strong>Catatan koreksi</strong>
-              {a.correctionNote}
-            </aside>
-          )}
-        </article>
+        <ArticleView row={row} topics={topics} />
 
         <div className="aside-block cols">
           <section aria-labelledby="rel-h">

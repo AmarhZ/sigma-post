@@ -9,7 +9,12 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env.local scripts/migrate.ts",
-    "db:seed": "tsx --env-file-if-exists=.env.local scripts/seed.ts"
+    "db:seed": "tsx --env-file-if-exists=.env.local scripts/seed.ts",
+    "test:unit": "tsx --test tests/unit/*.test.ts",
+    "test:e2e": "playwright test",
+    "test": "npm run test:unit && npm run test:e2e",
+    "db:seed:prod": "tsx --env-file-if-exists=.env.local scripts/seed-produksi.ts",
+    "smoke": "tsx scripts/smoke.ts"
   },
   "engines": {
     "node": ">=22"
@@ -29,6 +34,7 @@
     "sharp": "^0.35.6"
   },
   "devDependencies": {
+    "@playwright/test": "^1.59.0",
     "@types/node": "^22.10.0",
     "@types/pg": "^8.11.10",
     "@types/qrcode": "^1.5.6",

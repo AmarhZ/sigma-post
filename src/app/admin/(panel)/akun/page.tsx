@@ -5,7 +5,7 @@ import { decryptSecret, otpauthUri } from "@/lib/totp";
 import { roleLabel } from "@/lib/permissions";
 import { flash } from "@/lib/messages";
 import { Flash } from "@/components/Flash";
-import { cancelSetup, signOutEverywhere, startTwoFactor } from "../../akun-actions";
+import { cancelSetup, signOutEverywhere, startTwoFactor, updateProfile } from "../../akun-actions";
 import { CodesHost, ConfirmForm, DisableForm, PasswordForm, RegenerateForm } from "./AkunForms";
 
 export const metadata: Metadata = { title: "Akun saya" };
@@ -26,6 +26,19 @@ export default async function Akun({ searchParams }: { searchParams: Promise<{ o
       <h1>Akun saya</h1>
       <p className="lede">{user.name}, {user.email}. Peran: {roleLabel(user.role)}.</p>
       <Flash f={f} />
+
+      <section aria-labelledby="profil-h" style={{ marginBottom: 40 }}>
+        <h2 id="profil-h" style={{ fontSize: 22, borderTop: "3px solid var(--ink)", paddingTop: 10, marginBottom: 8 }}>Profil penulis</h2>
+        <p className="lede" style={{ marginBottom: 12 }}>Tampil di halaman penulis Anda di situs. Email dan peran tidak ikut ditampilkan.</p>
+        <form action={updateProfile}>
+          <div className="field">
+            <label htmlFor="bio">Tentang saya</label>
+            <textarea id="bio" name="bio" defaultValue={user.bio} maxLength={300} rows={3} style={{ minHeight: 88 }} />
+            <span className="hint">Satu atau dua kalimat, maksimal 300 karakter.</span>
+          </div>
+          <button className="btn secondary" type="submit">Simpan profil</button>
+        </form>
+      </section>
 
       <section aria-labelledby="sandi-h" style={{ marginBottom: 40 }}>
         <h2 id="sandi-h" style={{ fontSize: 22, borderTop: "3px solid var(--ink)", paddingTop: 10, marginBottom: 16 }}>Kata sandi</h2>

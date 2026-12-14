@@ -1,8 +1,10 @@
-node_modules
-.next
+*.tsbuildinfo
 .env
 .env.local
-.vercel
-*.tsbuildinfo
-next-env.d.ts
+.next
 .uploads
+.vercel
+next-env.d.ts
+node_modules
+playwright-report
+test-results

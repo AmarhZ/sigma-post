@@ -3,17 +3,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "../src/lib/db";
 import { articles, categories, homepage, users } from "../src/lib/schema";
 import { slugify } from "../src/lib/format";
-
-const CATEGORIES = [
-  ["nasional", "Nasional"],
-  ["dunia", "Dunia"],
-  ["ekonomi", "Ekonomi"],
-  ["teknologi", "Teknologi"],
-  ["olahraga", "Olahraga"],
-  ["hiburan", "Hiburan"],
-  ["gaya-hidup", "Gaya Hidup"],
-  ["opini", "Opini"],
-] as const;
+import { CATEGORIES } from "./kategori";
 
 const SAMPLE_BODY = [
   "Ini adalah isi contoh untuk menguji tata letak halaman artikel. Teks ini dibuat oleh skrip seed dan bukan berita sungguhan.",

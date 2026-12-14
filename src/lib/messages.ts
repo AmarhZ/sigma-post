@@ -1,5 +1,6 @@
 const OK: Record<string, string> = {
   disimpan: "Perubahan disimpan.",
+  profil: "Profil disimpan.",
   review: "Berita diajukan untuk review. Editor dan Redaktur diberi tahu.",
   terbit: "Berita terbit.",
   jadwal: "Berita dijadwalkan.",

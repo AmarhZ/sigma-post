@@ -23,6 +23,7 @@ export async function SiteFooter() {
           <ul>
             <li><Link href="/terkini">Berita terkini</Link></li>
             <li><Link href="/cari">Pencarian</Link></li>
+            <li><Link href="/koreksi">Koreksi</Link></li>
             <li><Link href="/admin">Masuk ruang redaksi</Link></li>
           </ul>
         </div>

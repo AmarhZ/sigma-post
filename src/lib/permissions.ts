@@ -17,6 +17,7 @@ export const PERMISSIONS: { id: string; label: string; roles: Role[] }[] = [
   { id: "delete", label: "Menghapus berita", roles: ["redaktur"] },
   { id: "homepage", label: "Mengatur beranda", roles: ["redaktur"] },
   { id: "users", label: "Mengelola pengguna dan peran", roles: ["redaktur"] },
+  { id: "audit", label: "Melihat log audit", roles: ["redaktur"] },
 ];
 
 export function can(role: string, permission: string): boolean {

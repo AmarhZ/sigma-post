@@ -9,6 +9,13 @@ Arah desain ada di `DESIGN.md`. Logo Sigma Post bersifat sementara.
 - Pembaca: beranda, Terkini, kategori, artikel, pencarian, mode gelap, kontrol ukuran teks, berbagi ke WhatsApp.
 - Ruang redaksi (`/admin`): daftar berita, editor dengan riwayat revisi, catatan internal, penguncian edit, notifikasi, jadwal tayang, pengaturan beranda, pengguna dan peran.
 - Peran: Penulis, Editor, Redaktur. Tabel hak ada di halaman Pengguna dan peran.
+- Editor: toolbar di atas isi berita (subjudul, kutipan, daftar, tebal, miring, tautan; pintasan Ctrl+B, Ctrl+I, Ctrl+K). Dalam teks berlaku `**tebal**`, `*miring*`, dan `[teks](alamat)`; hanya alamat http, https, atau alamat di situs ini yang jadi tautan.
+- Simpan otomatis: judul, ringkasan, dan isi tersimpan sendiri 4 detik setelah berhenti mengetik, hanya untuk draf dan berita dalam review. Berita terbit atau terjadwal tidak pernah diubah otomatis. Simpan otomatis tidak membuat revisi, dan ditolak bila berita diubah di tab lain atau dikunci orang lain. Foto, slug, dan jadwal tetap perlu tombol Simpan. Peramban memperingatkan bila halaman ditutup dengan isian belum tersimpan.
+- Pratinjau: tombol Pratinjau membuka tampilan pembaca dari isi yang tersimpan (setelah menyimpan otomatis lebih dulu), untuk berita yang belum terbit juga. Hanya bisa dibuka setelah masuk.
+- Topik: tiap berita bisa diberi sampai 5 topik (isian "Topik" di editor, dipisah koma). Topik tampil di bawah berita dan punya halaman `/topik/nama-topik`. Topik yang belum punya berita terbit tidak bisa dibuka, jadi topik dari draf tidak bocor.
+- Halaman penulis: nama penulis di baris byline menaut ke `/penulis/{id}` berisi profil singkat (diisi di Akun saya) dan daftar tulisannya. Email dan peran tidak pernah ditampilkan, dan akun yang belum menerbitkan apa pun tidak punya halaman publik.
+- Koreksi: isi "Catatan koreksi" di editor. Catatan tampil di bawah berita beserta tanggalnya, dan semua koreksi terkumpul di `/koreksi` (ada tautannya di footer).
+- Log audit (Redaktur saja, menu "Log audit"): mencatat masuk dan keluar, perubahan keamanan akun, pembuatan, penerbitan, penjadwalan, penghapusan, pemulihan revisi, dan perubahan koreksi berita, pengaturan beranda, serta pengguna. Isi berita, kata sandi, dan kode tidak pernah dicatat. Catatan hanya bisa dibaca dari aplikasi, tidak ada tombol hapus atau ubah.
 - SEO: `/sitemap.xml`, `/robots.txt`, umpan RSS di `/feed.xml`, tautan kanonis, Open Graph, dan data terstruktur `NewsArticle` di tiap berita. Halaman admin dan hasil pencarian tidak diindeks. Pastikan `NEXT_PUBLIC_SITE_URL` berisi alamat produksi, karena semua alamat penuh diambil dari sana. Setelah situs tayang, daftarkan `/sitemap.xml` di Google Search Console.
 - Unggah foto: JPG, PNG, atau WebP sampai 4 MB (foto ponsel yang lebih besar diperkecil di browser). Server memeriksa isi berkas, menghapus metadata termasuk lokasi GPS, lalu menyimpan dua ukuran WebP (1600 dan 640 piksel). Foto yang diganti atau dihapus dari berita tidak ikut terhapus dari Blob.
 - Belum ada (sengaja tidak ditampilkan): komentar, buletin, video, halaman Media dan Pengaturan.
@@ -30,7 +37,7 @@ Butuh Node 22 dan satu database Postgres (disarankan project Neon gratis).
 npm install
 cp .env.example .env.local     # isi DATABASE_URL, AUTH_SECRET, SEED_PASSWORD
 npm run db:migrate
-npm run db:seed                # tiga akun dan beberapa berita berlabel [Contoh]
+npm run db:seed                # hanya untuk komputer sendiri: tiga akun dan beberapa berita berlabel [Contoh]
 npm run dev
 ```
 
@@ -38,16 +45,17 @@ Masuk di `/admin/masuk` dengan `redaktur@sigmapost.example`, `editor@sigmapost.e
 
 ## Deploy ke Vercel dengan Neon
 
-1. Buat project di Neon, salin connection string "Pooled connection" (host mengandung `neon.tech`).
-2. Dorong folder ini ke repositori GitHub, lalu impor di Vercel.
-3. Di Vercel, Settings, Environment Variables, isi untuk Production dan Preview:
-   - `DATABASE_URL`: connection string Neon
-   - `AUTH_SECRET`: hasil `openssl rand -base64 32`
-   - `CRON_SECRET`: string acak panjang
-   - `NEXT_PUBLIC_SITE_URL`: alamat situs, misalnya `https://situsanda.vercel.app`
-4. Di Vercel, buka Storage, buat Blob store, lalu hubungkan ke project ini. Vercel mengisi `BLOB_READ_WRITE_TOKEN` otomatis. Tanpa langkah ini unggah foto ditolak di produksi dengan pesan yang jelas.
-5. Dari komputer Anda, jalankan migrasi dan seed ke database Neon: isi `.env.local` dengan `DATABASE_URL` Neon dan `SEED_PASSWORD`, lalu `npm run db:migrate` dan `npm run db:seed`.
-6. Deploy. Cron harian di `vercel.json` memanggil `/api/cron/publish`. Di paket Hobby, cron hanya boleh berjalan sehari sekali. Berita terjadwal tetap tayang tepat waktu karena setiap kunjungan ke situs ikut menerbitkan yang sudah jatuh tempo. Cron menjadi cadangan saat situs sepi.
+Panduan lengkap langkah demi langkah (akun, kode, database, proyek, foto, domain, pemecahan masalah) ada di dokumen "Panduan penerapan Sigma Post ke Vercel". Ringkasnya:
+
+1. Neon: buat project di region Singapore dan salin connection string "Pooled connection" (host mengandung `neon.tech`).
+2. Dorong kode ke repositori GitHub privat, lalu impor di Vercel. `vercel.json` memasang fungsi di `sin1` (Hobby hanya boleh satu region).
+3. Isi Environment Variables untuk **Production saja** (biarkan Preview kosong agar cabang percobaan tidak menyentuh database produksi): `DATABASE_URL`, `AUTH_SECRET`, `CRON_SECRET`, `NEXT_PUBLIC_SITE_URL`, dan `REQUIRE_2FA=1`.
+4. Storage, buat Blob store berjenis **Public**, hubungkan ke project. `BLOB_READ_WRITE_TOKEN` terisi otomatis. Redeploy.
+5. Dari komputer Anda: `npm run db:migrate`, lalu `ADMIN_EMAIL=... ADMIN_NAME=... ADMIN_PASSWORD=... npm run db:seed:prod` (satu akun Redaktur milik Anda, tanpa berita dan akun contoh). Jangan pakai `db:seed` di produksi.
+6. Uji: `npm run smoke -- https://alamat-situs-anda`. Titik cek kesehatan: `/api/health`.
+7. Cron harian di `vercel.json` memanggil `/api/cron/publish`. Di paket Hobby cron hanya boleh berjalan sehari sekali. Berita terjadwal tetap tayang tepat waktu karena setiap kunjungan ikut menerbitkan yang sudah jatuh tempo.
+
+Vercel Hobby hanya untuk pemakaian pribadi atau nonkomersial menurut ketentuan Vercel. Situs yang menghasilkan uang membutuhkan paket Pro.
 
 ## Catatan teknis
 
@@ -55,4 +63,19 @@ Masuk di `/admin/masuk` dengan `redaktur@sigmapost.example`, `editor@sigmapost.e
 - Sesi: cookie `wl-session` (JWT HS256, 12 jam) yang peran penggunanya dibaca ulang dari database di setiap permintaan.
 - Penguncian edit: kunci berlaku 5 menit dan diperbarui tiap menit selama editor terbuka. Editor dan Redaktur bisa mengambil alih.
 - Isi berita memakai teks biasa: baris kosong memisahkan paragraf, `## ` subjudul, `> ` kutipan, `- ` daftar.
-- Batas yang diketahui: belum ada unggah berkas dan tidak ada uji otomatis di dalam repo. Pembatas login memakai tabel `login_attempts` dan membaca alamat IP dari header `x-forwarded-for` (di Vercel diisi platform).
+- Batas yang diketahui: halaman pembaca belum di-cache (setiap kunjungan menjalankan fungsi dan kueri database), dan folder `.uploads` hanya untuk pengembangan. Pembatas login memakai tabel `login_attempts` dan membaca alamat IP dari header `x-forwarded-for` (di Vercel diisi platform).
+
+## Pengujian
+
+- `npm run test:unit`: 44 uji cepat (TOTP sesuai vektor RFC 6238, parser isi dan tanda inline, tombol toolbar, izin peran, pemrosesan foto). Tidak butuh database.
+- `npm run test:e2e`: 43 uji di browser dengan Playwright (pembaca, SEO, topik, penulis, koreksi, log audit, alur admin dari menulis sampai terbit dan hapus, unggah foto, batas percobaan masuk, verifikasi dua langkah).
+  Siapkan database kosong (cukup Postgres biasa, atau cabang Neon khusus uji), lalu:
+  `DATABASE_URL=... AUTH_SECRET=... SEED_PASSWORD=... npm run db:migrate && npm run db:seed && npm run build`,
+  `npx playwright install chromium`, dan `npm run test:e2e` dengan `SEED_PASSWORD` yang sama.
+  Jangan arahkan uji ini ke database produksi: uji membuat dan menghapus berita, mengganti kata sandi sementara, dan mengaktifkan 2FA pada akun contoh.
+- `.github/workflows/ci.yml` menjalankan semuanya di GitHub Actions dengan Postgres sekali pakai. Tidak ada rahasia yang dibutuhkan.
+
+## Memperbarui database yang sudah berjalan
+
+Migrasi hanya menambah tabel dan kolom, tidak mengubah atau menghapus data. Untuk versi ini jalankan `npm run db:migrate` sekali (menambah `0003_topik_audit_koreksi`: tabel `tags`, `article_tags`, `audit_log`, kolom `users.bio` dan `articles.correction_at`). Koreksi lama yang sudah terisi tetap tampil di `/koreksi`, dengan tanggal memakai waktu terakhir berita diubah sampai catatannya disimpan ulang.
+Uji browser meninggalkan verifikasi dua langkah aktif pada akun Redaktur contoh, jadi jalankan di database kosong setiap kali.

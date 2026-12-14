@@ -11,8 +11,11 @@ import { formatDateTime, toLocalInput } from "@/lib/format";
 import { flash } from "@/lib/messages";
 import { Flash } from "@/components/Flash";
 import { addNote, deleteArticle, restoreRevision, saveArticle, takeOver } from "../../../actions";
+import { allTagNames, tagsOfArticle } from "@/lib/tag-store";
 import { LockKeeper } from "./LockKeeper";
 import { ImageField } from "./ImageField";
+import { BodyToolbar } from "./BodyToolbar";
+import { AutoSave } from "./AutoSave";
 
 export const metadata: Metadata = { title: "Editor berita" };
 const LOCK_MS = 5 * 60 * 1000;
@@ -33,6 +36,7 @@ export default async function Editor({
   const [a] = await db.select().from(articles).where(eq(articles.id, id)).limit(1);
   if (!a) notFound();
 
+  const [articleTopics, topicNames] = await Promise.all([tagsOfArticle(id), allTagNames()]);
   const [cats, revs, noteRows, holder] = await Promise.all([
     db.select().from(categories).orderBy(categories.position),
     db
@@ -100,8 +104,9 @@ export default async function Editor({
             </div>
             <div className="field">
               <label htmlFor="body">Isi berita</label>
+              <BodyToolbar />
               <textarea id="body" name="body" className="body-input" defaultValue={a.body} />
-              <span className="hint">Pisahkan paragraf dengan baris kosong. Awali dengan ## untuk subjudul, &gt; untuk kutipan, atau - untuk daftar.</span>
+              <span className="hint">Pisahkan paragraf dengan baris kosong. Awali dengan ## untuk subjudul, &gt; untuk kutipan, atau - untuk daftar. Dalam kalimat: **tebal**, *miring*, [teks](alamat).</span>
             </div>
 
             <h2 style={{ fontSize: 20, margin: "24px 0 12px", borderTop: "3px solid var(--ink)", paddingTop: 10 }}>Foto utama</h2>
@@ -145,12 +150,26 @@ export default async function Editor({
                 </select>
               </div>
               <div className="field">
+                <label htmlFor="tags">Topik</label>
+                <input id="tags" name="tags" form="editor" type="text" list="topik-daftar" defaultValue={articleTopics.map((t) => t.name).join(", ")} maxLength={400} autoComplete="off" />
+                <datalist id="topik-daftar">{topicNames.map((n) => <option key={n} value={n} />)}</datalist>
+                <span className="hint">Pisahkan dengan koma. Paling banyak 5, misalnya: Pemilu 2029, Anggaran.</span>
+              </div>
+              <div className="field">
                 <label htmlFor="kind">Jenis tulisan</label>
                 <select id="kind" name="kind" form="editor" defaultValue={a.kind}>
                   <option value="berita">Berita</option>
                   <option value="opini">Opini</option>
                 </select>
               </div>
+              {!frozen && (
+                <AutoSave
+                  id={id}
+                  since={a.updatedAt.getTime()}
+                  enabled={a.status === "draf" || a.status === "review"}
+                  reason="Berita yang sudah terbit atau terjadwal tidak disimpan otomatis. Tekan Simpan."
+                />
+              )}
               <div className="btn-row" style={{ marginBottom: 16 }}>
                 <button className="btn" type="submit" form="editor" name="intent" value="simpan">Simpan</button>
                 {a.status === "draf" && (

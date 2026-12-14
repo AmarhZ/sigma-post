@@ -14,6 +14,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     { href: "/admin/jadwal", label: "Jadwal", hide: !can(user.role, "schedule") },
     { href: "/admin/beranda", label: "Atur beranda", hide: !can(user.role, "homepage") },
     { href: "/admin/pengguna", label: "Pengguna dan peran", hide: !can(user.role, "users") },
+    { href: "/admin/audit", label: "Log audit", hide: !can(user.role, "audit") },
     { href: "/admin/notifikasi", label: "Notifikasi", badge: unread },
     { href: "/admin/akun", label: "Akun saya" },
   ].filter((i) => !i.hide);

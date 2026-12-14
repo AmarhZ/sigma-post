@@ -1,6 +1,7 @@
 import { and, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { getDb } from "./db";
-import { articles, categories, homepage, users } from "./schema";
+import { audit } from "./audit";
+import { articleTags, articles, categories, homepage, tags, users } from "./schema";
 
 export type Card = {
   id: number;
@@ -45,7 +46,8 @@ export async function publishDue(): Promise<number> {
     .update(articles)
     .set({ status: "terbit", publishedAt: sql`${articles.scheduledAt}`, updatedAt: new Date() })
     .where(and(eq(articles.status, "terjadwal"), sql`${articles.scheduledAt} <= now()`))
-    .returning({ id: articles.id });
+    .returning({ id: articles.id, title: articles.title });
+  for (const r of rows) await audit(null, "artikel", "terbit-terjadwal", { type: "artikel", id: r.id }, r.title);
   return rows.length;
 }
 
@@ -192,4 +194,93 @@ export async function publishedForFeeds(limit: number) {
     .where(live)
     .orderBy(desc(articles.publishedAt))
     .limit(limit);
+}
+
+// ---------- Topik, penulis, koreksi ----------
+
+export async function tagBySlug(slug: string) {
+  const db = await getDb();
+  const [t] = await db.select().from(tags).where(eq(tags.slug, slug)).limit(1);
+  return t ?? null;
+}
+
+const inTag = (slug: string) => and(live, eq(tags.slug, slug));
+
+export async function byTag(slug: string, limit: number, offset: number): Promise<Card[]> {
+  return (await base())()
+    .innerJoin(articleTags, eq(articleTags.articleId, articles.id))
+    .innerJoin(tags, eq(articleTags.tagId, tags.id))
+    .where(inTag(slug))
+    .orderBy(desc(articles.publishedAt))
+    .limit(limit)
+    .offset(offset);
+}
+
+export async function countByTag(slug: string): Promise<number> {
+  const db = await getDb();
+  const [r] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(articles)
+    .innerJoin(articleTags, eq(articleTags.articleId, articles.id))
+    .innerJoin(tags, eq(articleTags.tagId, tags.id))
+    .where(inTag(slug));
+  return r?.n ?? 0;
+}
+
+/** Penulis publik: hanya nama dan profil singkat. Email dan peran tidak pernah ikut. */
+export async function authorById(id: number) {
+  const db = await getDb();
+  const [u] = await db.select({ id: users.id, name: users.name, bio: users.bio }).from(users).where(eq(users.id, id)).limit(1);
+  return u ?? null;
+}
+
+export async function byAuthor(id: number, limit: number, offset: number): Promise<Card[]> {
+  return (await base())().where(and(live, eq(articles.authorId, id))).orderBy(desc(articles.publishedAt)).limit(limit).offset(offset);
+}
+
+export async function countByAuthor(id: number): Promise<number> {
+  const db = await getDb();
+  const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(articles).where(and(live, eq(articles.authorId, id)));
+  return r?.n ?? 0;
+}
+
+const corrected = and(live, sql`${articles.correctionNote} <> ''`);
+
+export async function corrections(limit: number, offset: number) {
+  const db = await getDb();
+  return db
+    .select({
+      slug: articles.slug,
+      title: articles.title,
+      note: articles.correctionNote,
+      at: sql<Date>`coalesce(${articles.correctionAt}, ${articles.updatedAt})`,
+      categoryName: categories.name,
+    })
+    .from(articles)
+    .leftJoin(categories, eq(articles.categoryId, categories.id))
+    .where(corrected)
+    .orderBy(desc(sql`coalesce(${articles.correctionAt}, ${articles.updatedAt})`))
+    .limit(limit)
+    .offset(offset);
+}
+
+export async function countCorrections(): Promise<number> {
+  const db = await getDb();
+  const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(articles).where(corrected);
+  return r?.n ?? 0;
+}
+
+export async function topicsForSitemap() {
+  const db = await getDb();
+  return db
+    .selectDistinct({ slug: tags.slug })
+    .from(tags)
+    .innerJoin(articleTags, eq(articleTags.tagId, tags.id))
+    .innerJoin(articles, eq(articleTags.articleId, articles.id))
+    .where(live);
+}
+
+export async function authorsForSitemap() {
+  const db = await getDb();
+  return db.selectDistinct({ id: articles.authorId }).from(articles).where(and(live, sql`${articles.authorId} is not null`));
 }

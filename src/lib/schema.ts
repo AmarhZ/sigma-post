@@ -4,6 +4,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   serial,
   text,
   timestamp,
@@ -21,6 +22,7 @@ export const users = pgTable("users", {
   totpEnabled: boolean("totp_enabled").notNull().default(false),
   totpLastStep: integer("totp_last_step").notNull().default(0),
   recoveryCodes: jsonb("recovery_codes").$type<string[]>().notNull().default([]),
+  bio: text("bio").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -62,6 +64,7 @@ export const articles = pgTable(
     imageCredit: text("image_credit").notNull().default(""),
     metaDescription: text("meta_description").notNull().default(""),
     correctionNote: text("correction_note").notNull().default(""),
+    correctionAt: timestamp("correction_at", { withTimezone: true }),
     scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
     publishedAt: timestamp("published_at", { withTimezone: true }),
     views: integer("views").notNull().default(0),
@@ -113,3 +116,34 @@ export const homepage = pgTable("homepage", {
 
 export type Article = typeof articles.$inferSelect;
 export type User = typeof users.$inferSelect;
+
+export const tags = pgTable("tags", {
+  id: serial("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+});
+
+export const articleTags = pgTable(
+  "article_tags",
+  {
+    articleId: integer("article_id").notNull().references(() => articles.id, { onDelete: "cascade" }),
+    tagId: integer("tag_id").notNull().references(() => tags.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.articleId, t.tagId] }), index("article_tags_tag_idx").on(t.tagId)],
+);
+
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+    userName: text("user_name").notNull(), // salinan nama saat kejadian, supaya catatan tetap terbaca bila nama diganti
+    category: text("category").notNull(), // artikel, akun, pengguna, beranda
+    action: text("action").notNull(),
+    targetType: text("target_type").notNull().default(""),
+    targetId: integer("target_id"),
+    detail: text("detail").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("audit_log_created_idx").on(t.createdAt), index("audit_log_category_idx").on(t.category, t.createdAt)],
+);
