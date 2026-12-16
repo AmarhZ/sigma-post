@@ -50,6 +50,13 @@
       "when": 1797366651553,
       "tag": "0006_laporan",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797403968396,
+      "tag": "0007_pemantauan",
+      "breakpoints": true
     }
   ]
 }

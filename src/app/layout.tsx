@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 import { SITE, SITE_DESC, SITE_NAME } from "@/lib/site";
+import { ErrorReporter } from "@/components/ErrorReporter";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <a className="skip" href="#isi">Lewati ke isi</a>
         {children}
+        <ErrorReporter />
       </body>
     </html>
   );

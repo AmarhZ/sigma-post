@@ -1,6 +1,13 @@
 "use client";
 
-export default function ErrorPage({ reset }: { error: Error; reset: () => void }) {
+import { useEffect } from "react";
+import { reportClientError } from "@/lib/report-client";
+
+export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  // Galat dari server sudah dicatat server (punya digest). Hanya galat yang terjadi di browser dilaporkan dari sini.
+  useEffect(() => {
+    if (!error.digest) reportClientError(error.message, error.stack ?? "");
+  }, [error]);
   return (
     <main id="isi" className="wrap" style={{ padding: "48px var(--gutter)" }}>
       <div className="state" role="alert">

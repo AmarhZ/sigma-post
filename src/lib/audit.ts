@@ -1,13 +1,14 @@
 import { getDb } from "./db";
 import { auditLog } from "./schema";
 
-export type AuditCategory = "artikel" | "akun" | "pengguna" | "beranda";
+export type AuditCategory = "artikel" | "akun" | "pengguna" | "beranda" | "sistem";
 
 export const AUDIT_CATEGORIES: { id: AuditCategory; label: string }[] = [
   { id: "artikel", label: "Berita" },
   { id: "akun", label: "Akun dan keamanan" },
   { id: "pengguna", label: "Pengguna" },
   { id: "beranda", label: "Beranda" },
+  { id: "sistem", label: "Sistem" },
 ];
 
 /**

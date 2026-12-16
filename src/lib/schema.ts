@@ -180,3 +180,32 @@ export const articleReports = pgTable(
   },
   (t) => [index("article_reports_status_idx").on(t.status, t.createdAt), index("article_reports_article_idx").on(t.articleId)],
 );
+
+/** Nilai kecil milik sistem, misalnya waktu terakhir tugas terjadwal berjalan. */
+export const systemState = pgTable("system_state", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Galat yang dicatat sendiri oleh aplikasi, dikelompokkan menurut sidik jari (jenis galat + sumber), bukan per kejadian.
+ * Isinya sudah dibersihkan (lib/errors.ts): tanpa nilai kueri, email, kata sandi, alamat IP, atau parameter alamat halaman.
+ */
+export const errorLog = pgTable(
+  "error_log",
+  {
+    id: serial("id").primaryKey(),
+    fingerprint: text("fingerprint").notNull().unique(),
+    source: text("source").notNull(), // server atau browser
+    message: text("message").notNull(),
+    stack: text("stack").notNull().default(""),
+    path: text("path").notNull().default("/"),
+    count: integer("count").notNull().default(1),
+    status: text("status").notNull().default("baru"), // baru atau selesai
+    firstAt: timestamp("first_at", { withTimezone: true }).notNull().defaultNow(),
+    lastAt: timestamp("last_at", { withTimezone: true }).notNull().defaultNow(),
+    alertedAt: timestamp("alerted_at", { withTimezone: true }),
+  },
+  (t) => [index("error_log_last_idx").on(t.status, t.lastAt)],
+);

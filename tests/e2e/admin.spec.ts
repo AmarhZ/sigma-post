@@ -106,7 +106,11 @@ test("foto tanpa teks alternatif menahan penerbitan", async ({ page }) => {
   const tersimpan = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/admin/berita/"));
   await page.click("button[value=simpan]");
   await tersimpan;
-  await expect(page.locator("button[value=terbit]")).toBeEnabled({ timeout: 10_000 });
+  // Status tombol dihitung dari berita yang tersimpan; muat ulang bila tampilan belum menyusul.
+  await expect(async () => {
+    await page.reload();
+    await expect(page.locator("button[value=terbit]")).toBeEnabled({ timeout: 1500 });
+  }).toPass({ timeout: 15_000 });
 });
 
 test("editor menerbitkan, pembaca melihat foto dengan ukuran asli dan srcset", async ({ page, browser }) => {

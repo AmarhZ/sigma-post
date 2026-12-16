@@ -22,6 +22,6 @@ export default defineConfig({
     url: `http://localhost:${PORT}/robots.txt`,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
-    env: { UPLOAD_LOCAL: "1", CRON_SECRET: "rahasia-cron-uji", ORPHAN_GRACE_MINUTES: "0" },
+    env: { UPLOAD_LOCAL: "1", CRON_SECRET: "rahasia-cron-uji", ORPHAN_GRACE_MINUTES: "0", E2E_FAULT: "1", ALERT_WEBHOOK_URL: "http://127.0.0.1:3199/hook" },
   },
 });

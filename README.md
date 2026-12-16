@@ -24,6 +24,8 @@ Arah desain ada di `DESIGN.md`. Logo Sigma Post bersifat sementara.
 - Gambar berbagi otomatis: berita tanpa foto utama memakai kartu judul dari `/og/[slug]` (1200x630, huruf Newsreader di `src/assets`, lisensi OFL).
 - Pencarian: teks penuh berbobot (judul, ringkasan, isi) dengan awalan kata, dan cadangan judul yang mirip bila tidak ada hasil (salah ketik). Butuh ekstensi `pg_trgm` (dibuat oleh migrasi 0004; tersedia di Neon dan Postgres standar).
 - Unggah foto: JPG, PNG, atau WebP sampai 4 MB (foto ponsel yang lebih besar diperkecil di browser). Server memeriksa isi berkas, menghapus metadata termasuk lokasi GPS, lalu menyimpan dua ukuran WebP (1600 dan 640 piksel). Foto yang diganti atau dihapus dari berita tidak ikut terhapus dari Blob.
+- Pencarian ruang redaksi (`/admin/cari`, semua peran; kotak di menu samping, tombol `/` memfokuskannya): semua berita termasuk draf, lewat teks penuh dengan awalan kata, potongan judul atau alamat, nama penulis, nama topik, atau nomor (`#12`). Hasil memuat cuplikan dengan kata cocok ditandai. Bagian Laporan pembaca dan Pengguna hanya muncul untuk peran yang berhak. Karakter khusus (`%`, `_`, `\`) dicari secara harfiah.
+- Pemantauan (`/admin/status`, hanya Redaktur): pemeriksaan database, penyimpanan foto, tugas terjadwal (detak cron), alamat situs, panjang kunci sesi, dan webhook; dan daftar galat yang tertangkap di server (`instrumentation.ts`) dan browser pembaca (`/api/galat`), dikelompokkan menurut sidik jari, dengan jumlah, jejak panggilan, dan tombol tandai selesai. Pesan dan jejak dibersihkan dari email, alamat basis data, parameter kueri, dan rahasia sebelum disimpan. Galat dihapus otomatis 30 hari setelah terakhir muncul (migrasi 0007). Isi `ALERT_WEBHOOK_URL` (https) agar tiap kelompok galat baru mengirim satu ringkasan per 24 jam. Cek ketersediaan: daftarkan `<situs>/api/health` di layanan uptime pilihan Anda (200 `{"ok":true}`, 503 bila database tidak terjangkau). Format pesan webhook untuk Slack dan Discord belum diuji ke layanan aslinya.
 - Belum ada (sengaja tidak ditampilkan): komentar, buletin, video, halaman Media dan Pengaturan.
 
 ## Keamanan login
@@ -73,8 +75,8 @@ Vercel Hobby hanya untuk pemakaian pribadi atau nonkomersial menurut ketentuan V
 
 ## Pengujian
 
-- `npm run test:unit`: 73 uji cepat (TOTP sesuai vektor RFC 6238, parser isi dan tanda inline, tombol toolbar, izin peran, pemrosesan foto, pemilihan foto yatim). Tidak butuh database.
-- `npm run test:e2e`: 62 uji di browser dengan Playwright (pembaca, SEO, topik, penulis, koreksi, log audit, alur admin dari menulis sampai terbit dan hapus, unggah foto, header CSP dan cache, pembersihan foto yatim, batas percobaan masuk, verifikasi dua langkah).
+- `npm run test:unit`: 83 uji cepat (TOTP sesuai vektor RFC 6238, parser isi, izin peran, pemrosesan foto, foto yatim, pencarian redaksi, pembersihan dan pengelompokan galat). Tidak butuh database.
+- `npm run test:e2e`: 74 uji di browser dengan Playwright (pembaca, SEO, topik, penulis, koreksi, log audit, alur admin dari menulis sampai terbit dan hapus, unggah foto, header CSP dan cache, pembersihan foto yatim, pencarian redaksi, pemantauan galat dan webhook, batas percobaan masuk, verifikasi dua langkah).
   Siapkan database kosong (cukup Postgres biasa, atau cabang Neon khusus uji), lalu:
   `DATABASE_URL=... AUTH_SECRET=... SEED_PASSWORD=... npm run db:migrate && npm run db:seed && npm run build`,
   `npx playwright install chromium`, dan `npm run test:e2e` dengan `SEED_PASSWORD` yang sama.

@@ -1,6 +1,7 @@
 import { publishDue } from "@/lib/queries";
 import { sweepOrphans } from "@/lib/orphans";
 import { purgeOldReports } from "@/lib/report-store";
+import { purgeOldErrors, setState } from "@/lib/error-store";
 
 export const dynamic = "force-dynamic";
 
@@ -25,5 +26,17 @@ export async function GET(req: Request) {
   } catch (e) {
     console.error("Pembersihan laporan lama gagal", e);
   }
-  return Response.json({ published, photos, reportsPurged });
+  let errorsPurged: number | null = null;
+  try {
+    errorsPurged = await purgeOldErrors();
+  } catch (e) {
+    console.error("Pembersihan galat lama gagal", e);
+  }
+  // Detak: halaman Status memberi tahu bila tugas terjadwal berhenti berjalan.
+  try {
+    await setState("cron_last_run", new Date().toISOString());
+  } catch (e) {
+    console.error("Gagal mencatat detak cron", e);
+  }
+  return Response.json({ published, photos, reportsPurged, errorsPurged });
 }

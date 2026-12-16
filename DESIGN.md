@@ -54,6 +54,11 @@ Tombol utama: latar #0369A1, teks putih (terang); latar #7DD3FC, teks #0B2540 (g
 - Formulir tertutup secara bawaan (`details`), satu kolom, lebar 680px seperti isi berita, tombol 44px. Hanya jenis dan uraian yang wajib; email boleh kosong dan alasannya dijelaskan di bawah kolomnya.
 - Kotak masuk redaksi: daftar tanpa kartu, garis pemisah 1.5px, tiga tindakan per laporan (Buka di editor, Sudah ditindaklanjuti, Tolak), lencana jumlah laporan baru di menu.
 
+## Pencarian redaksi dan status
+
+- Kotak cari di menu samping: kolom biasa dengan placeholder "Cari (tekan /)", tanpa ikon tambahan. Hasil berupa daftar dengan garis pemisah, kata cocok memakai `mark` dengan kontras AA.
+- Halaman Status: baris pemeriksaan dengan label teks "Baik" atau "Perlu dicek" (tidak hanya warna), bingkai 1.5px, tanpa bayangan. Lencana menu menghitung kelompok galat baru dalam 24 jam. Jejak panggilan dilipat dalam `details`.
+
 ## Gerak
 
 MOTION 1: hanya perubahan warna pada hover dan fokus. Tidak ada animasi berulang. `prefers-reduced-motion` dihormati.
