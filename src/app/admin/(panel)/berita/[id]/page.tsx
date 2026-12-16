@@ -106,7 +106,7 @@ export default async function Editor({
               <label htmlFor="body">Isi berita</label>
               <BodyToolbar />
               <textarea id="body" name="body" className="body-input" defaultValue={a.body} />
-              <span className="hint">Pisahkan paragraf dengan baris kosong. Awali dengan ## untuk subjudul, &gt; untuk kutipan, atau - untuk daftar. Dalam kalimat: **tebal**, *miring*, [teks](alamat).</span>
+              <span className="hint">Pisahkan paragraf dengan baris kosong. Awali dengan ## untuk subjudul, &gt; untuk kutipan, atau - untuk daftar. Dalam kalimat: **tebal**, *miring*, [teks](alamat). Tombol Foto menyisipkan foto ke tengah berita.</span>
             </div>
 
             <h2 style={{ fontSize: 20, margin: "24px 0 12px", borderTop: "3px solid var(--ink)", paddingTop: 10 }}>Foto utama</h2>

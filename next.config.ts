@@ -41,6 +41,8 @@ const readerPaths = ["/", "/terkini", "/koreksi", "/cari", "/kategori/:slug", "/
 
 const config: NextConfig = {
   poweredByHeader: false,
+  // Huruf kartu berbagi dibaca lewat fs saat berjalan, jadi harus ikut dikemas ke fungsi di Vercel.
+  outputFileTracingIncludes: { "/og/[slug]": ["./src/assets/newsreader-700.woff"] },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

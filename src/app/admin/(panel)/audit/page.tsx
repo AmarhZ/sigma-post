@@ -34,6 +34,8 @@ const AKSI: Record<string, string> = {
   "diambil-alih": "Mengambil alih berita",
   koreksi: "Menambah atau mengubah catatan koreksi",
   dihapus: "Menghapus berita",
+  "laporan-selesai": "Menandai laporan pembaca sudah ditindaklanjuti",
+  "laporan-ditolak": "Menolak laporan pembaca",
 };
 
 export default async function Audit({ searchParams }: { searchParams: Promise<{ jenis?: string; halaman?: string }> }) {

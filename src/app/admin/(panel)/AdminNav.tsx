@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-type Item = { href: string; label: string; exact?: boolean; badge?: number };
+type Item = { href: string; label: string; exact?: boolean; badge?: number; badgeLabel?: string };
 
 export function AdminNav({ items }: { items: Item[] }) {
   const path = usePathname();
@@ -16,7 +16,7 @@ export function AdminNav({ items }: { items: Item[] }) {
             <li key={i.href}>
               <Link href={i.href} aria-current={current ? "page" : undefined}>
                 {i.label}
-                {!!i.badge && <span className="count" aria-label={`${i.badge} belum dibaca`}>{i.badge}</span>}
+                {!!i.badge && <span className="count" aria-label={`${i.badge} ${i.badgeLabel ?? "belum dibaca"}`}>{i.badge}</span>}
               </Link>
             </li>
           );

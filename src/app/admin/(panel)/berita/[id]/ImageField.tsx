@@ -7,7 +7,7 @@ type Img = { url: string; thumbUrl: string; width: number; height: number };
 const MAX = 4 * 1024 * 1024;
 
 /** Memperkecil foto besar dari ponsel di browser sebelum dikirim, supaya muat di batas 4 MB. */
-async function shrink(file: File): Promise<File> {
+export async function shrink(file: File): Promise<File> {
   if (file.size <= 3.5 * 1024 * 1024) return file;
   try {
     const bmp = await createImageBitmap(file);

@@ -1,5 +1,6 @@
 import { publishDue } from "@/lib/queries";
 import { sweepOrphans } from "@/lib/orphans";
+import { purgeOldReports } from "@/lib/report-store";
 
 export const dynamic = "force-dynamic";
 
@@ -17,5 +18,12 @@ export async function GET(req: Request) {
   } catch (e) {
     console.error("Pembersihan foto yatim gagal", e);
   }
-  return Response.json({ published, photos });
+  // Laporan pembaca yang sudah lama selesai dihapus, termasuk email pelapornya.
+  let reportsPurged: number | null = null;
+  try {
+    reportsPurged = await purgeOldReports();
+  } catch (e) {
+    console.error("Pembersihan laporan lama gagal", e);
+  }
+  return Response.json({ published, photos, reportsPurged });
 }

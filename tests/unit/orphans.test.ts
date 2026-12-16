@@ -39,3 +39,9 @@ test("graceFromEnv memakai 24 jam bila nilai kosong, rusak, atau negatif", () =>
     else process.env.ORPHAN_GRACE_MINUTES = lama;
   }
 });
+
+test("pickOrphans tidak menghapus foto yang dipakai di isi berita walau tidak jadi foto utama", () => {
+  const files = [f("besar-1600x900-aaa-11111111.webp", 99), f("kecil-1600x900-aaa-11111111.webp", 99), f("yatim.webp", 99)];
+  const extra = ["besar-1600x900-aaa-11111111.webp", "kecil-1600x900-aaa-11111111.webp"];
+  assert.deepEqual(pickOrphans(files, [], now, 0, extra).map((x) => x.name), ["yatim.webp"]);
+});

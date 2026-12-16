@@ -39,6 +39,21 @@ Tombol utama: latar #0369A1, teks putih (terang); latar #7DD3FC, teks #0B2540 (g
 - Tanpa bayangan, tanpa glow, tanpa gradien, tanpa kaca buram. Pemisah memakai garis 1px.
 - Target sentuh minimal 44px.
 
+## Foto di isi berita dan kartu berbagi
+
+- Foto isi: lebar penuh kolom 680px, radius 8px, keterangan 13px warna muted di bawahnya. Selalu punya teks alternatif; tanpa itu berita tidak bisa terbit.
+- Kartu berbagi (1200x630): latar tint, bilah biru muda dengan nama situs, aturan biru tua pendek di atas judul Newsreader tebal, garis 1px dan baris kategori dan tanggal di bawah. Tanpa gradien atau bayangan.
+
+## Analitik
+
+- Grafik batang satu warna (aksen), batang tipis dengan ujung atas membulat 4px, grid dan sumbu redup, tanpa legenda karena hanya satu seri. Sorotan batang memakai warna tinta. Tabel data tersedia sebagai pengganti.
+- Sumber dan kategori memakai batang mendatar dengan label langsung dan angka tertulis; tidak ada palet kategorikal karena identitas dibawa oleh label.
+
+## Laporan pembaca
+
+- Formulir tertutup secara bawaan (`details`), satu kolom, lebar 680px seperti isi berita, tombol 44px. Hanya jenis dan uraian yang wajib; email boleh kosong dan alasannya dijelaskan di bawah kolomnya.
+- Kotak masuk redaksi: daftar tanpa kartu, garis pemisah 1.5px, tiga tindakan per laporan (Buka di editor, Sudah ditindaklanjuti, Tolak), lencana jumlah laporan baru di menu.
+
 ## Gerak
 
 MOTION 1: hanya perubahan warna pada hover dan fokus. Tidak ada animasi berulang. `prefers-reduced-motion` dihormati.

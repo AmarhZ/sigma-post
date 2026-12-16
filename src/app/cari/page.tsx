@@ -56,7 +56,7 @@ export default async function Cari({ searchParams }: { searchParams: Promise<SP>
         <div style={{ marginTop: 24 }} aria-live="polite">
           {!q && (
             <Empty title="Ketik kata kunci untuk mulai mencari">
-              <p>Pencarian memeriksa judul, ringkasan, dan isi berita yang sudah terbit.</p>
+              <p>Pencarian memeriksa judul, ringkasan, dan isi berita yang sudah terbit. Awalan kata cukup, misalnya “pemil” menemukan “pemilu”.</p>
             </Empty>
           )}
           {q && result && result.total === 0 && (
@@ -66,7 +66,9 @@ export default async function Cari({ searchParams }: { searchParams: Promise<SP>
           )}
           {q && result && result.total > 0 && (
             <>
-              <p className="meta" style={{ marginBottom: 8 }}>{result.total} hasil</p>
+              <p className="meta" style={{ marginBottom: 8 }}>
+                {result.similar ? `Tidak ada yang cocok persis. ${result.total} judul yang mirip dengan “${q}”` : `${result.total} hasil`}
+              </p>
               <div className="list">{result.rows.map((c) => <Row key={c.id} c={c} query={q} />)}</div>
               <Pager page={page} pages={pages} hrefFor={qs} />
             </>

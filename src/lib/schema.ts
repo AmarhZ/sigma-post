@@ -1,5 +1,6 @@
 import {
   boolean,
+  date,
   index,
   integer,
   jsonb,
@@ -146,4 +147,36 @@ export const auditLog = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("audit_log_created_idx").on(t.createdAt), index("audit_log_category_idx").on(t.category, t.createdAt)],
+);
+
+/**
+ * Kunjungan per berita per hari (zona Asia/Jakarta) per jenis sumber. Hanya hitungan: tidak ada alamat IP,
+ * pengenal pengunjung, atau alamat perujuk lengkap yang disimpan.
+ */
+export const articleViewsDaily = pgTable(
+  "article_views_daily",
+  {
+    articleId: integer("article_id").notNull().references(() => articles.id, { onDelete: "cascade" }),
+    day: date("day", { mode: "string" }).notNull(),
+    source: text("source").notNull(), // langsung, pencarian, sosial, internal, lainnya
+    views: integer("views").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.articleId, t.day, t.source] }), index("views_daily_day_idx").on(t.day)],
+);
+
+/** Laporan kesalahan dari pembaca. `contact` (email) opsional dan dihapus bersama laporan lama oleh cron harian. */
+export const articleReports = pgTable(
+  "article_reports",
+  {
+    id: serial("id").primaryKey(),
+    articleId: integer("article_id").notNull().references(() => articles.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(), // fakta, ketik, foto, lainnya
+    message: text("message").notNull(),
+    contact: text("contact").notNull().default(""),
+    status: text("status").notNull().default("baru"), // baru, selesai, ditolak
+    handledBy: integer("handled_by").references(() => users.id, { onDelete: "set null" }),
+    handledAt: timestamp("handled_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("article_reports_status_idx").on(t.status, t.createdAt), index("article_reports_article_idx").on(t.articleId)],
 );

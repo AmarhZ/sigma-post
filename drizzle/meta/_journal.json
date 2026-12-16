@@ -29,6 +29,27 @@
       "when": 1797207492449,
       "tag": "0003_topik_audit_koreksi",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797334942095,
+      "tag": "0004_pencarian",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797365890228,
+      "tag": "0005_analitik",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797366651553,
+      "tag": "0006_laporan",
+      "breakpoints": true
     }
   ]
 }

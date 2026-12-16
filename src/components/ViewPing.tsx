@@ -11,7 +11,14 @@ export function ViewPing({ id }: { id: number }) {
     } catch {
       // Tanpa sessionStorage, hitungan bisa bertambah saat halaman dimuat ulang.
     }
-    fetch(`/api/view/${id}`, { method: "POST", keepalive: true }).catch(() => {});
+    // Hanya nama host perujuk yang dikirim (tanpa jalur dan parameter); server menyimpan jenis sumbernya saja.
+    let ref = "";
+    try {
+      ref = document.referrer ? new URL(document.referrer).hostname : "";
+    } catch {
+      ref = "";
+    }
+    fetch(`/api/view/${id}${ref ? `?r=${encodeURIComponent(ref)}` : ""}`, { method: "POST", keepalive: true }).catch(() => {});
   }, [id]);
   return null;
 }

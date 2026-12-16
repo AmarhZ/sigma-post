@@ -118,3 +118,22 @@ test("foto yatim dibersihkan oleh cron, foto yang dipakai dan yang masih baru di
   expect(await urlFoto()).toBe(b);
   await keluar(page);
 });
+
+test("kartu berbagi: berita tanpa foto memakai /og/[slug], berupa PNG 1200x630", async ({ request }) => {
+  const peta = await (await request.get("/sitemap.xml")).text();
+  const slug = peta.match(/\/berita\/([a-z0-9-]+)</)![1];
+  const html = await (await request.get(`/berita/${slug}`)).text();
+  expect(html).toMatch(new RegExp(`property="og:image" content="[^"]*/og/${slug}"`));
+  expect(html).toContain('name="twitter:card" content="summary_large_image"');
+
+  const r = await request.get(`/og/${slug}`);
+  expect(r.status()).toBe(200);
+  expect(r.headers()["content-type"]).toBe("image/png");
+  expect(r.headers()["cache-control"]).toContain("s-maxage");
+  const png = await r.body();
+  expect(png.subarray(1, 4).toString()).toBe("PNG");
+  expect(png.readUInt32BE(16)).toBe(1200);
+  expect(png.readUInt32BE(20)).toBe(630);
+
+  expect((await request.get("/og/tidak-ada-berita-ini")).status()).toBe(404);
+});

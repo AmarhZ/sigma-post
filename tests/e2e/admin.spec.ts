@@ -102,9 +102,11 @@ test("foto tanpa teks alternatif menahan penerbitan", async ({ page }) => {
   await expect(banner(page, "ok")).toBeVisible();
   await expect(page.locator("button[value=terbit]")).toBeDisabled();
   await page.fill("#imageAlt", "Latar biru polos untuk pengujian.");
+  // Spanduk dari simpan pertama masih tampil sampai halaman dimuat ulang, jadi tunggu jawaban simpan kedua dulu.
+  const tersimpan = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/admin/berita/"));
   await page.click("button[value=simpan]");
-  await expect(banner(page, "ok")).toBeVisible();
-  await expect(page.locator("button[value=terbit]")).toBeEnabled();
+  await tersimpan;
+  await expect(page.locator("button[value=terbit]")).toBeEnabled({ timeout: 10_000 });
 });
 
 test("editor menerbitkan, pembaca melihat foto dengan ukuran asli dan srcset", async ({ page, browser }) => {

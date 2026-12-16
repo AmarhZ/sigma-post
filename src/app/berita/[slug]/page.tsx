@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { SitePage } from "@/components/SitePage";
 import { ArticleView } from "@/components/ArticleView";
 import { ViewPing } from "@/components/ViewPing";
+import { ReportForm } from "@/components/ReportForm";
 import { Card, PopularList, SectionHead } from "@/components/Cards";
 import { articleBySlug, popular, publishDue, related } from "@/lib/queries";
 import { tagsOfArticle } from "@/lib/tag-store";
@@ -16,6 +17,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!row) return { title: "Berita tidak ditemukan" };
   const a = row.a;
   const description = a.metaDescription || a.summary;
+  // Tanpa foto utama, berbagi memakai kartu judul buatan /og/[slug].
+  const share = a.imageUrl
+    ? [{ url: absolute(a.imageUrl), width: a.imageWidth || undefined, height: a.imageHeight || undefined, alt: a.imageAlt }]
+    : [{ url: absolute(`/og/${a.slug}`), width: 1200, height: 630, alt: a.title }];
   return {
     title: a.title,
     description,
@@ -29,9 +34,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       modifiedTime: a.updatedAt.toISOString(),
       section: row.categoryName ?? undefined,
       authors: row.authorName ? [row.authorName] : undefined,
-      images: a.imageUrl ? [{ url: absolute(a.imageUrl), width: a.imageWidth || undefined, height: a.imageHeight || undefined, alt: a.imageAlt }] : undefined,
+      images: share,
     },
-    twitter: { card: a.imageUrl ? "summary_large_image" : "summary", title: a.title, description },
+    twitter: { card: "summary_large_image", title: a.title, description, images: share.map((i) => i.url) },
   };
 }
 
@@ -55,7 +60,7 @@ export default async function Berita({ params }: { params: Promise<{ slug: strin
     dateModified: a.updatedAt.toISOString(),
     articleSection: row.categoryName ?? undefined,
     keywords: topics.length ? topics.map((t) => t.name).join(", ") : undefined,
-    image: a.imageUrl ? [absolute(a.imageUrl)] : undefined,
+    image: [absolute(a.imageUrl || `/og/${a.slug}`)],
     author: row.authorName ? [{ "@type": "Person", name: row.authorName, url: a.authorId ? `${SITE}/penulis/${a.authorId}` : undefined }] : [{ "@type": "Organization", name: SITE_NAME }],
     publisher: { "@type": "Organization", name: SITE_NAME, url: SITE },
   };
@@ -72,6 +77,7 @@ export default async function Berita({ params }: { params: Promise<{ slug: strin
           </ol>
         </nav>
         <ArticleView row={row} topics={topics} />
+        <ReportForm articleId={a.id} />
 
         <div className="aside-block cols">
           <section aria-labelledby="rel-h">

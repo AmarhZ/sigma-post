@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { getDb } from "./db";
 import { audit } from "./audit";
 import { articleTags, articles, categories, homepage, tags, users } from "./schema";
@@ -132,25 +132,52 @@ export async function related(categorySlug: string | null, excludeId: number, li
     .limit(limit);
 }
 
+/** Kata dari kolom pencarian: huruf dan angka saja, maksimal 8. Aman dimasukkan ke tsquery. */
+export function searchTokens(q: string): string[] {
+  return (q.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).slice(0, 8);
+}
+
+/** Setiap kata dicocokkan sebagai awalan ("pemil" menemukan "pemilu"), semuanya harus ada. */
+export function prefixQuery(tokens: string[]): string {
+  return tokens.map((t) => `${t}:*`).join(" & ");
+}
+
+// Ungkapan ini harus sama persis dengan indeks articles_fts_idx (migrasi 0004) supaya indeks dipakai.
+const vector = sql`(setweight(to_tsvector('simple', ${articles.title}), 'A') || setweight(to_tsvector('simple', ${articles.summary}), 'B') || setweight(to_tsvector('simple', ${articles.body}), 'C'))`;
+/** Kemiripan kata pencarian dengan potongan judul mana pun; menangkap salah ketik ("pemilhu"). */
+const TYPO_MIN = 0.45;
+
 export async function search(q: string, opts: { category?: string; sort: "relevan" | "terbaru"; limit: number; offset: number }) {
-  const term = `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
-  const match = or(ilike(articles.title, term), ilike(articles.summary, term), ilike(articles.body, term))!;
-  const conds: SQL[] = [live, match];
-  if (opts.category) conds.push(eq(categories.slug, opts.category));
-  const where = and(...conds);
+  const tokens = searchTokens(q);
+  if (!tokens.length) return { total: 0, rows: [] as Card[], similar: false };
+  const tsq = sql`to_tsquery('simple', ${prefixQuery(tokens)})`;
+  const typo = sql`word_similarity(${tokens.join(" ")}, ${articles.title})`;
   const db = await getDb();
-  const [{ n }] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(articles)
-    .leftJoin(categories, eq(articles.categoryId, categories.id))
-    .where(where);
-  const titleHit = sql`(case when ${articles.title} ilike ${term} then 0 else 1 end)`;
-  const rows = await (await base())()
-    .where(where)
-    .orderBy(...(opts.sort === "relevan" ? [titleHit, desc(articles.publishedAt)] : [desc(articles.publishedAt)]))
-    .limit(opts.limit)
-    .offset(opts.offset);
-  return { total: n, rows };
+
+  async function run(match: SQL, score: SQL) {
+    const conds: SQL[] = [live, match];
+    if (opts.category) conds.push(eq(categories.slug, opts.category));
+    const where = and(...conds);
+    const [{ n }] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(articles)
+      .leftJoin(categories, eq(articles.categoryId, categories.id))
+      .where(where);
+    if (n === 0) return { total: 0, rows: [] as Card[] };
+    const rows = await (await base())()
+      .where(where)
+      .orderBy(...(opts.sort === "relevan" ? [desc(score), desc(articles.publishedAt)] : [desc(articles.publishedAt)]))
+      .limit(opts.limit)
+      .offset(opts.offset);
+    return { total: n, rows };
+  }
+
+  // Jalur utama: teks penuh berbobot (judul > ringkasan > isi), memakai indeks articles_fts_idx.
+  const exact = await run(sql`${vector} @@ ${tsq}`, sql`ts_rank_cd(${vector}, ${tsq})`);
+  if (exact.total > 0) return { ...exact, similar: false };
+  // Cadangan hanya bila tidak ada hasil: judul yang mirip, untuk menolong salah ketik.
+  const near = await run(sql`${typo} >= ${TYPO_MIN}`, typo);
+  return { ...near, similar: near.total > 0 };
 }
 
 export async function homepageData() {

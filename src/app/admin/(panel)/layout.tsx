@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { needsTwoFactorSetup, requireUser } from "@/lib/auth";
 import { unreadCount } from "@/lib/admin-data";
+import { newReportCount } from "@/lib/report-store";
 import { can, roleLabel } from "@/lib/permissions";
 import { logout } from "../actions";
 import { AdminNav } from "./AdminNav";
@@ -8,10 +9,12 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser(true);
-  const unread = await unreadCount(user.id);
+  const [unread, newReports] = await Promise.all([unreadCount(user.id), can(user.role, "reports") ? newReportCount() : Promise.resolve(0)]);
   const items = [
     { href: "/admin", label: "Berita", exact: true },
     { href: "/admin/jadwal", label: "Jadwal", hide: !can(user.role, "schedule") },
+    { href: "/admin/analitik", label: "Analitik", hide: !can(user.role, "analytics") },
+    { href: "/admin/laporan", label: "Laporan pembaca", badge: newReports, badgeLabel: "laporan baru", hide: !can(user.role, "reports") },
     { href: "/admin/beranda", label: "Atur beranda", hide: !can(user.role, "homepage") },
     { href: "/admin/pengguna", label: "Pengguna dan peran", hide: !can(user.role, "users") },
     { href: "/admin/audit", label: "Log audit", hide: !can(user.role, "audit") },

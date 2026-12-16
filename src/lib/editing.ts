@@ -59,3 +59,17 @@ export function insertLink(s: Sel): Sel {
   const urlStart = s.start + label.length + 3;
   return { value, start: urlStart, end: urlStart + url.length };
 }
+
+/**
+ * Menyisipkan satu baris foto sebagai paragraf sendiri, tepat setelah paragraf tempat kursor berada.
+ * Kursor berakhir di baris foto itu.
+ */
+export function insertBlock(s: Sel, line: string): Sel {
+  if (!s.value.trim()) return { value: line, start: line.length, end: line.length };
+  const [, to] = blockBounds(s.value, s.start, s.end);
+  const head = s.value.slice(0, to).replace(/\s+$/, "");
+  const tail = s.value.slice(to);
+  const value = `${head}\n\n${line}${tail.startsWith("\n\n") || tail === "" ? "" : "\n\n"}${tail}`;
+  const at = head.length + 2 + line.length;
+  return { value, start: at, end: at };
+}

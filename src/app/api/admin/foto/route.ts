@@ -1,7 +1,7 @@
 import { getUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { ImageError, MAX_BYTES, processImage } from "@/lib/images";
-import { saveImage, StorageUnavailable } from "@/lib/storage";
+import { newImageId, saveImage, StorageUnavailable } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -32,7 +32,8 @@ export async function POST(req: Request) {
 
   try {
     const out = await processImage(Buffer.from(await file.arrayBuffer()));
-    const [url, thumbUrl] = await Promise.all([saveImage(out.large, "besar"), saveImage(out.thumb, "kecil")]);
+    const id = newImageId(out.width, out.height);
+    const [url, thumbUrl] = await Promise.all([saveImage(out.large, "besar", id), saveImage(out.thumb, "kecil", id)]);
     return json({ url, thumbUrl, width: out.width, height: out.height });
   } catch (e) {
     if (e instanceof ImageError) return json({ error: e.message }, 422);

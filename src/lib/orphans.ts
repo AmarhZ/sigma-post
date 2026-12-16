@@ -2,8 +2,9 @@ import { readdir, stat, unlink } from "node:fs/promises";
 import path from "node:path";
 import { del, list } from "@vercel/blob";
 import { getDb } from "@/lib/db";
-import { articles } from "@/lib/schema";
+import { articles, revisions } from "@/lib/schema";
 import { LOCAL_DIR } from "@/lib/storage";
+import { usedFileNames } from "@/lib/body-images";
 
 /** Berkas foto yang lebih muda dari ini tidak disentuh: redaktur mungkin sudah mengunggah tetapi belum menyimpan. */
 export const DEFAULT_GRACE_MINUTES = 24 * 60;
@@ -22,16 +23,19 @@ export function fileName(url: string): string {
  * Memilih berkas yang boleh dihapus: tidak dipakai artikel mana pun dan sudah lewat masa tenggang.
  * Fungsi murni supaya mudah diuji.
  */
-export function pickOrphans(files: StoredFile[], referencedUrls: string[], now: Date, graceMinutes: number): StoredFile[] {
-  const used = new Set(referencedUrls.filter(Boolean).map(fileName));
+export function pickOrphans(files: StoredFile[], referencedUrls: string[], now: Date, graceMinutes: number, extraNames: string[] = []): StoredFile[] {
+  const used = new Set([...referencedUrls.filter(Boolean).map(fileName), ...extraNames]);
   const cutoff = now.getTime() - graceMinutes * 60_000;
   return files.filter((f) => !used.has(f.name) && f.uploadedAt.getTime() <= cutoff);
 }
 
-async function referencedUrls(): Promise<string[]> {
+/** Foto utama (besar dan kecil) dan foto di dalam isi berita, dari semua berita berstatus apa pun dan semua revisinya. */
+async function referenced(): Promise<{ urls: string[]; names: string[] }> {
   const db = await getDb();
-  const rows = await db.select({ a: articles.imageUrl, b: articles.imageThumbUrl }).from(articles);
-  return rows.flatMap((r) => [r.a, r.b]);
+  const rows = await db.select({ a: articles.imageUrl, b: articles.imageThumbUrl, body: articles.body }).from(articles);
+  // Riwayat revisi juga dihitung: memulihkan revisi lama tidak boleh menghasilkan foto yang sudah hilang.
+  const revs = await db.select({ body: revisions.body }).from(revisions);
+  return { urls: rows.flatMap((r) => [r.a, r.b]), names: [...rows, ...revs].flatMap((r) => usedFileNames(r.body)) };
 }
 
 async function listBlob(): Promise<StoredFile[]> {
@@ -75,9 +79,9 @@ export type SweepResult = { checked: number; deleted: number; remaining: number 
  */
 export async function sweepOrphans(now = new Date(), graceMinutes = graceFromEnv()): Promise<SweepResult> {
   const useBlob = !!process.env.BLOB_READ_WRITE_TOKEN;
-  const refs = await referencedUrls(); // dibaca lebih dulu: gagal di sini berarti berhenti sebelum menghapus
+  const refs = await referenced(); // dibaca lebih dulu: gagal di sini berarti berhenti sebelum menghapus
   const files = useBlob ? await listBlob() : await listLocal();
-  const orphans = pickOrphans(files, refs, now, graceMinutes);
+  const orphans = pickOrphans(files, refs.urls, now, graceMinutes, refs.names);
   const batch = orphans.slice(0, MAX_DELETE);
   if (batch.length) {
     if (useBlob) {

@@ -43,3 +43,15 @@ export async function clearAccount(account: string): Promise<void> {
 }
 
 export const BLOCKED_MESSAGE = "Terlalu banyak percobaan gagal. Tunggu 15 menit, lalu coba lagi.";
+
+/**
+ * Batas untuk formulir publik (laporan kesalahan): setiap kiriman dihitung, bukan hanya yang gagal.
+ * Mengembalikan true bila kunci mana pun sudah penuh; bila belum, mencatat kiriman ini.
+ */
+export async function publicLimited(keys: { key: string; max: number }[]): Promise<boolean> {
+  const counts = await Promise.all(keys.map((k) => count(k.key)));
+  if (keys.some((k, i) => counts[i] >= k.max)) return true;
+  const db = await getDb();
+  await db.insert(loginAttempts).values(keys.map((k) => ({ key: k.key })));
+  return false;
+}
