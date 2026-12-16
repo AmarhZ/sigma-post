@@ -7,7 +7,7 @@ on:
 
 jobs:
   uji:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # dipatok: ubuntu-latest sudah 26.04, belum didukung Playwright
     timeout-minutes: 20
     services:
       postgres:
