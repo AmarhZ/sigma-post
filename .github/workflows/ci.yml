@@ -40,6 +40,20 @@ jobs:
       - run: npm run db:seed
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
+      - name: Diagnosa 404 (hanya bila uji gagal)
+        if: failure()
+        run: |
+          node -v
+          npm ls next react react-dom --depth=0 || true
+          UPLOAD_LOCAL=1 npx next start -p 3100 > /tmp/next-diagnosa.log 2>&1 &
+          sleep 10
+          for p in /berita/tidak-pernah-ada /kategori/tidak-ada /robots.txt; do
+            echo "=== GET $p"
+            curl -s -i "http://localhost:3100$p" | head -c 1800
+            echo
+          done
+          echo "=== log server"
+          tail -n 40 /tmp/next-diagnosa.log
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

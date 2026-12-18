@@ -37,7 +37,7 @@ const securityHeaders = [
  * Ruang redaksi dan API tidak termasuk dan tetap tidak boleh disimpan.
  */
 const readerCache = [{ key: "Cache-Control", value: "public, max-age=0, s-maxage=60, stale-while-revalidate=300" }];
-const readerPaths = ["/", "/terkini", "/koreksi", "/cari", "/kategori/:slug", "/topik/:slug", "/penulis/:id", "/berita/:slug", "/sitemap.xml"];
+const readerPaths = ["/", "/terkini", "/koreksi", "/cari", "/kategori/:slug", "/topik/:slug", "/liputan", "/liputan/:slug", "/penulis/:id", "/berita/:slug", "/sitemap.xml"];
 
 const config: NextConfig = {
   poweredByHeader: false,

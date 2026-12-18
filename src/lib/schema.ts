@@ -44,6 +44,15 @@ export const categories = pgTable("categories", {
   position: integer("position").notNull().default(0),
 });
 
+/** Liputan khusus: sekumpulan berita tentang satu peristiwa atau tema yang berjalan lama. */
+export const series = pgTable("series", {
+  id: serial("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  title: text("title").notNull(),
+  description: text("description").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const articles = pgTable(
   "articles",
   {
@@ -54,6 +63,7 @@ export const articles = pgTable(
     body: text("body").notNull().default(""),
     kind: text("kind").notNull().default("berita"),
     categoryId: integer("category_id").references(() => categories.id),
+    seriesId: integer("series_id").references(() => series.id, { onDelete: "set null" }),
     authorId: integer("author_id").references(() => users.id),
     status: text("status").notNull().default("draf"),
     imageUrl: text("image_url").notNull().default(""),
@@ -77,6 +87,7 @@ export const articles = pgTable(
   (t) => [
     index("articles_status_published_idx").on(t.status, t.publishedAt),
     index("articles_category_idx").on(t.categoryId),
+    index("articles_series_idx").on(t.seriesId),
   ],
 );
 

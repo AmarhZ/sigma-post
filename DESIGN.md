@@ -59,6 +59,11 @@ Tombol utama: latar #0369A1, teks putih (terang); latar #7DD3FC, teks #0B2540 (g
 - Kotak cari di menu samping: kolom biasa dengan placeholder "Cari (tekan /)", tanpa ikon tambahan. Hasil berupa daftar dengan garis pemisah, kata cocok memakai `mark` dengan kontras AA.
 - Halaman Status: baris pemeriksaan dengan label teks "Baik" atau "Perlu dicek" (tidak hanya warna), bingkai 1.5px, tanpa bayangan. Lencana menu menghitung kelompok galat baru dalam 24 jam. Jejak panggilan dilipat dalam `details`.
 
+## Liputan khusus
+
+- Halaman liputan: judul 40px, deskripsi 18px, daftar bernomor besar (serif, warna aksen) dengan garis pemisah 1.5px, lebar baca 760px, tanpa kartu dan bayangan. Urutan dari yang paling awal.
+- Kotak di bawah berita: bingkai 1.5px, sudut 6px, kicker "Liputan khusus", posisi "Bagian N dari M", tautan sebelumnya dan berikutnya setinggi 44px.
+
 ## Gerak
 
 MOTION 1: hanya perubahan warna pada hover dan fokus. Tidak ada animasi berulang. `prefers-reduced-motion` dihormati.

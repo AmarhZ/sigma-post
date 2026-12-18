@@ -12,6 +12,7 @@ import { articles, homepage, notes, notifications, revisions, users } from "@/li
 import { audit } from "@/lib/audit";
 import { parseTags } from "@/lib/tags";
 import { syncTags } from "@/lib/tag-store";
+import { seriesId as existingSeries } from "@/lib/series-store";
 import { can, canEditArticle, ROLES } from "@/lib/permissions";
 import { fromLocalInput, slugify } from "@/lib/format";
 import { publishChecklist } from "@/lib/content";
@@ -154,6 +155,9 @@ export async function saveArticle(id: number, form: FormData) {
   const summary = str(form, "summary", 400).trim();
   const body = str(form, "body");
   const categoryId = Number(str(form, "categoryId", 10)) || null;
+  // Liputan harus ada; id sembarang dari formulir dibuang diam-diam menjadi "tanpa liputan".
+  const wantedSeries = Number(str(form, "seriesId", 10)) || 0;
+  const seriesId = wantedSeries > 0 ? await existingSeries(wantedSeries) : null;
   const imageUrl = str(form, "imageUrl", 500).trim();
   let imageThumbUrl = str(form, "imageThumbUrl", 500).trim();
   let imageWidth = Number(str(form, "imageWidth", 6)) || 0;
@@ -169,7 +173,7 @@ export async function saveArticle(id: number, form: FormData) {
   const kind = str(form, "kind", 10) === "opini" ? "opini" : "berita";
 
   const next = {
-    title, summary, body, categoryId, imageUrl, imageThumbUrl, imageWidth, imageHeight, kind,
+    title, summary, body, categoryId, seriesId, imageUrl, imageThumbUrl, imageWidth, imageHeight, kind,
     imageAlt: str(form, "imageAlt", 300).trim(),
     imageCaption: str(form, "imageCaption", 400).trim(),
     imageCredit: str(form, "imageCredit", 120).trim(),

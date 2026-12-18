@@ -12,6 +12,7 @@ import { flash } from "@/lib/messages";
 import { Flash } from "@/components/Flash";
 import { addNote, deleteArticle, restoreRevision, saveArticle, takeOver } from "../../../actions";
 import { allTagNames, tagsOfArticle } from "@/lib/tag-store";
+import { seriesOptions } from "@/lib/series-store";
 import { LockKeeper } from "./LockKeeper";
 import { ImageField } from "./ImageField";
 import { BodyToolbar } from "./BodyToolbar";
@@ -36,7 +37,7 @@ export default async function Editor({
   const [a] = await db.select().from(articles).where(eq(articles.id, id)).limit(1);
   if (!a) notFound();
 
-  const [articleTopics, topicNames] = await Promise.all([tagsOfArticle(id), allTagNames()]);
+  const [articleTopics, topicNames, seriesList] = await Promise.all([tagsOfArticle(id), allTagNames(), seriesOptions()]);
   const [cats, revs, noteRows, holder] = await Promise.all([
     db.select().from(categories).orderBy(categories.position),
     db
@@ -147,6 +148,13 @@ export default async function Editor({
                 <select id="categoryId" name="categoryId" form="editor" defaultValue={a.categoryId ?? ""}>
                   <option value="">Pilih kategori</option>
                   {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="seriesId">Liputan khusus</label>
+                <select id="seriesId" name="seriesId" form="editor" defaultValue={a.seriesId ?? ""}>
+                  <option value="">Bukan bagian liputan khusus</option>
+                  {seriesList.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
                 </select>
               </div>
               <div className="field">

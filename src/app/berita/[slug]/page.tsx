@@ -8,6 +8,8 @@ import { ReportForm } from "@/components/ReportForm";
 import { Card, PopularList, SectionHead } from "@/components/Cards";
 import { articleBySlug, popular, publishDue, related } from "@/lib/queries";
 import { tagsOfArticle } from "@/lib/tag-store";
+import { seriesContext } from "@/lib/series-store";
+import { SeriesBox } from "@/components/SeriesBox";
 import { SITE, SITE_NAME, absolute, jsonLd } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -46,7 +48,7 @@ export default async function Berita({ params }: { params: Promise<{ slug: strin
   const row = await articleBySlug(slug);
   if (!row) notFound();
   const { a } = row;
-  const [more, pop, topics] = await Promise.all([related(row.categorySlug, a.id, 3), popular(5), tagsOfArticle(a.id)]);
+  const [more, pop, topics, seri] = await Promise.all([related(row.categorySlug, a.id, 3), popular(5), tagsOfArticle(a.id), seriesContext(a.seriesId)]);
   const url = `${SITE}/berita/${a.slug}`;
 
   const structured = {
@@ -77,6 +79,7 @@ export default async function Berita({ params }: { params: Promise<{ slug: strin
           </ol>
         </nav>
         <ArticleView row={row} topics={topics} />
+        {seri && <SeriesBox series={seri.series} items={seri.items} currentId={a.id} />}
         <ReportForm articleId={a.id} />
 
         <div className="aside-block cols">

@@ -388,3 +388,17 @@ td a.title:hover { text-decoration: underline; }
 .chk.ok { color: var(--ink); background: var(--tint); }
 .chk.bad { color: var(--danger); background: var(--surface); }
 .stack { font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface); border: 1.5px solid var(--line); padding: 10px; margin: 6px 0 0; }
+
+/* Liputan khusus */
+.series-form { max-width: 640px; margin: 0 0 24px; }
+.series-box { border: 1.5px solid var(--line); border-radius: 6px; padding: 14px 16px; margin: 28px auto; max-width: 680px; }
+.series-box .kicker { margin: 0 0 4px; }
+.series-box h2 { font-size: 20px; margin: 0 0 6px; }
+.series-pos { margin: 0 0 8px; }
+.series-nav { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space-between; margin-top: 8px; }
+.series-nav a { min-height: 44px; display: inline-flex; align-items: center; }
+.series-list { list-style: none; margin: 0; padding: 0; counter-reset: bagian; }
+.series-list li { counter-increment: bagian; border-top: 1.5px solid var(--line); padding: 14px 0 14px 44px; position: relative; }
+.series-list li::before { content: counter(bagian); position: absolute; left: 0; top: 14px; width: 30px; font-family: var(--serif); font-size: 22px; font-weight: 700; color: var(--accent); }
+.series-list h2 { font-size: 20px; margin: 0 0 4px; }
+.series-list p { margin: 0 0 4px; }

@@ -19,10 +19,12 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   const items = [
     { href: "/admin", label: "Berita", exact: true },
     { href: "/admin/jadwal", label: "Jadwal", hide: !can(user.role, "schedule") },
+    { href: "/admin/liputan", label: "Liputan khusus", hide: !can(user.role, "series") },
     { href: "/admin/analitik", label: "Analitik", hide: !can(user.role, "analytics") },
     { href: "/admin/laporan", label: "Laporan pembaca", badge: newReports, badgeLabel: "laporan baru", hide: !can(user.role, "reports") },
     { href: "/admin/beranda", label: "Atur beranda", hide: !can(user.role, "homepage") },
     { href: "/admin/pengguna", label: "Pengguna dan peran", hide: !can(user.role, "users") },
+    { href: "/admin/cadangan", label: "Cadangan", hide: !can(user.role, "backup") },
     { href: "/admin/status", label: "Status", badge: newErrors, badgeLabel: "galat baru", hide: !can(user.role, "status") },
     { href: "/admin/audit", label: "Log audit", hide: !can(user.role, "audit") },
     { href: "/admin/notifikasi", label: "Notifikasi", badge: unread },

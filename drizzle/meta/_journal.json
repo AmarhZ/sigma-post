@@ -57,6 +57,13 @@
       "when": 1797403968396,
       "tag": "0007_pemantauan",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797423242754,
+      "tag": "0008_liputan",
+      "breakpoints": true
     }
   ]
 }
