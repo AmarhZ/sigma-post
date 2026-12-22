@@ -33,3 +33,18 @@ export const banner = (page: Page, jenis: "ok" | "err") => page.locator(`.banner
 export async function bukaDetails(page: Page) {
   await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
 }
+
+type Jawaban = { status(): number; headers(): Record<string, string>; text(): Promise<string> };
+
+/**
+ * Memeriksa kode status. Bila tidak cocok, pesan galat memuat header penting dan awal isi jawaban,
+ * supaya log CI langsung menunjukkan halaman apa yang sebenarnya dijawab (bukan hanya "200 bukan 404").
+ */
+export async function harapStatus(r: Jawaban | null, diharapkan: number, label = ""): Promise<void> {
+  if (!r) throw new Error(`${label} tidak ada jawaban`);
+  if (r.status() === diharapkan) return;
+  const h = r.headers();
+  const penting = Object.fromEntries(["content-type", "cache-control", "x-nextjs-cache", "x-matched-path", "x-powered-by"].filter((k) => h[k]).map((k) => [k, h[k]]));
+  const isi = (await r.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 600);
+  throw new Error(`${label} status ${r.status()}, diharapkan ${diharapkan}. Header: ${JSON.stringify(penting)}. Isi: ${isi}`);
+}

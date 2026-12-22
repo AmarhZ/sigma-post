@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
-import { AKUN, banner, masukBerhasil } from "./helpers";
+import { AKUN, banner, masukBerhasil, harapStatus } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -87,7 +87,7 @@ test("foto isi dari alamat luar atau tanpa alt menahan penerbitan dan tidak pern
   // Foto dari alamat luar membuat butir daftar periksa gagal, sehingga tombol Terbitkan tidak bisa ditekan.
   await expect(page.locator("button[value=terbit]")).toBeDisabled();
   const slug = judul.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  expect((await request.get(`/berita/${slug}`)).status(), "tidak tampil karena belum terbit").toBe(404);
+  await harapStatus(await request.get(`/berita/${slug}`), 404, "tidak tampil karena belum terbit:");
 
   // Pratinjau: alamat luar tidak pernah jadi gambar. Paling jauh tampil sebagai tautan biasa yang bisa dilihat pembaca.
   const id = page.url().match(/berita\/(\d+)/)![1];

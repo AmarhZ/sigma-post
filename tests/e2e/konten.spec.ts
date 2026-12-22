@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { AKUN, banner, keluar, masukBerhasil } from "./helpers";
+import { AKUN, banner, keluar, masukBerhasil, harapStatus } from "./helpers";
 
 // Topik, halaman penulis, koreksi, dan log audit. Berurutan karena memakai berita yang sama.
 test.describe.configure({ mode: "serial" });
@@ -56,8 +56,8 @@ test("topik dari draf tidak bocor, dan topik yang tidak ada 404", async ({ page,
   await masukBerhasil(page, AKUN.editor);
   await buatBerita(page, `Draf rahasia ${kode}`, TOPIK_RAHASIA);
   const tamu = await (await browser.newContext()).newPage();
-  expect((await tamu.goto(`/topik/${slugTopik(TOPIK_RAHASIA)}`))?.status()).toBe(404);
-  expect((await tamu.goto("/topik/tidak-ada-sama-sekali"))?.status()).toBe(404);
+  await harapStatus(await tamu.goto(`/topik/${slugTopik(TOPIK_RAHASIA)}`), 404);
+  await harapStatus(await tamu.goto("/topik/tidak-ada-sama-sekali"), 404);
   expect(await (await tamu.request.get("/sitemap.xml")).text()).not.toContain(slugTopik(TOPIK_RAHASIA));
   await tamu.context().close();
 });
@@ -96,7 +96,7 @@ test("halaman penulis: profil, daftar tulisan, tanpa data pribadi", async ({ pag
   expect(teks).not.toContain("@sigmapost.example");
   expect(await tamu.content()).not.toMatch(/password|totp|session_version/i);
   for (const buruk of ["/penulis/999999", "/penulis/abc", "/penulis/-1", "/penulis/1e3"]) {
-    expect((await tamu.goto(buruk))?.status(), buruk).toBe(404);
+    await harapStatus(await tamu.goto(buruk), 404, buruk);
   }
   expect(await (await tamu.request.get("/sitemap.xml")).text()).toContain(`/penulis/${idPenulis}`);
   await tamu.context().close();

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { harapStatus } from "./helpers";
 
 test("beranda memuat berita utama, kategori, dan tidak ada galat", async ({ page }) => {
   const galat: string[] = [];
@@ -24,13 +25,13 @@ test("membuka berita: judul, penulis, data terstruktur, tautan kanonis", async (
 
 test("berita yang tidak ada menampilkan 404 yang rapi", async ({ page }) => {
   const r = await page.goto("/berita/tidak-pernah-ada");
-  expect(r?.status()).toBe(404);
+  await harapStatus(r, 404);
   await expect(page.locator("main")).toBeVisible();
   await expect(page.getByRole("link", { name: /beranda/i }).first()).toBeVisible();
 });
 
 test("kategori yang tidak ada juga 404", async ({ page }) => {
-  expect((await page.goto("/kategori/tidak-ada"))?.status()).toBe(404);
+  await harapStatus(await page.goto("/kategori/tidak-ada"), 404);
 });
 
 test("halaman Terkini dan satu kategori terbuka", async ({ page }) => {

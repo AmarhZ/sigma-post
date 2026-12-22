@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
-import { AKUN, banner, bukaDetails, keluar, masuk, masukBerhasil } from "./helpers";
+import { AKUN, banner, bukaDetails, keluar, masuk, masukBerhasil, harapStatus } from "./helpers";
 
 // Satu alur berurutan: tiap langkah memakai berita yang dibuat langkah sebelumnya.
 test.describe.configure({ mode: "serial" });
@@ -157,6 +157,6 @@ test("hanya redaktur yang bisa menghapus, dan perlu centang konfirmasi", async (
   await expect(page).not.toHaveURL(new RegExp(`/admin/berita/${id}$`));
 
   const tamu = await (await browser.newContext()).newPage();
-  expect((await tamu.goto(`/berita/${slug}`))?.status()).toBe(404);
+  await harapStatus(await tamu.goto(`/berita/${slug}`), 404);
   await tamu.context().close();
 });

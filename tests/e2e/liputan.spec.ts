@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { AKUN, banner, masukBerhasil } from "./helpers";
+import { AKUN, banner, masukBerhasil, harapStatus } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -40,7 +40,7 @@ test("editor membuat liputan; judul pendek ditolak; liputan kosong tidak tampil 
   await expect(banner(page, "ok")).toContainText("dibuat");
   await expect(page.locator(".reports li").filter({ hasText: JUDUL })).toContainText("0 terbit dari 0");
 
-  expect((await request.get(`/liputan/${SLUG}`)).status(), "kosong = 404").toBe(404);
+  await harapStatus(await request.get(`/liputan/${SLUG}`), 404, "kosong:");
   expect(await (await request.get("/liputan")).text()).not.toContain(JUDUL);
 });
 
@@ -103,7 +103,7 @@ test("id liputan sembarang dari formulir dibuang, judul diganti tanpa mengubah a
   await baru.locator("summary").click();
   await baru.getByRole("button", { name: "Hapus liputan" }).click();
   await expect(banner(page, "ok")).toContainText("dihapus");
-  expect((await request.get(`/liputan/${SLUG}`)).status()).toBe(404);
+  await harapStatus(await request.get(`/liputan/${SLUG}`), 404);
   const a = await idDari(page, "Berita Nasional nomor 1");
   await page.goto(`/admin/berita/${a}`);
   await expect(page.locator("#seriesId")).toHaveValue("");

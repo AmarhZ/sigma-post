@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { AKUN, banner, masukBerhasil } from "./helpers";
+import { AKUN, banner, masukBerhasil, harapStatus } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
 
@@ -128,7 +128,7 @@ test("pratinjau tertutup untuk tamu, dan berita draf tidak bocor ke publik", asy
   const tamu = await (await browser.newContext()).newPage();
   await tamu.goto(`/admin/pratinjau/${id}`);
   await expect(tamu).toHaveURL(/\/admin\/masuk/);
-  expect((await tamu.goto("/berita/" + JUDUL.toLowerCase().replace(/[^a-z0-9]+/g, "-")))?.status()).toBe(404);
+  await harapStatus(await tamu.goto("/berita/" + JUDUL.toLowerCase().replace(/[^a-z0-9]+/g, "-")), 404);
   await tamu.context().close();
 });
 
